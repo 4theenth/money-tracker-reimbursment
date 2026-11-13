@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 import * as ExcelJS from 'exceljs'
 import { formatCurrency } from '@/lib/utils'
 import * as fs from 'fs'
-import * as path from 'path'
 import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
+import { resolveUploadPath } from '@/lib/paths'
 
 export async function POST(request: NextRequest) {
   try {
@@ -128,7 +127,7 @@ export async function POST(request: NextRequest) {
           const base64Data = companyLogo.replace(/^data:image\/\w+;base64,/, '')
           imageBuffer = Buffer.from(base64Data, 'base64')
         } else {
-          const imagePath = path.join(process.cwd(), 'public', companyLogo)
+          const imagePath = resolveUploadPath(companyLogo)
           if (fs.existsSync(imagePath)) {
             imageBuffer = fs.readFileSync(imagePath)
           } else {
@@ -260,7 +259,7 @@ export async function POST(request: NextRequest) {
       // Add embedded image if exists
       if (reimb.receiptPhoto) {
         try {
-          const imagePath = path.join(process.cwd(), 'public', reimb.receiptPhoto)
+          const imagePath = resolveUploadPath(reimb.receiptPhoto)
           
           if (fs.existsSync(imagePath)) {
             const imgBuffer = await sharp(imagePath)

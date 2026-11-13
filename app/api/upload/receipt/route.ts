@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { writeFile } from 'fs/promises'
 import { existsSync, mkdirSync } from 'fs'
 import * as path from 'path'
 import sharp from 'sharp'
-
-const UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads', 'receipts')
-
-// Ensure upload directory exists
-if (!existsSync(UPLOAD_DIR)) {
-  mkdirSync(UPLOAD_DIR, { recursive: true })
-}
+import { getUploadsDir } from '@/lib/paths'
 
 export async function POST(request: NextRequest) {
   try {
+    const uploadDir = path.join(getUploadsDir(), 'receipts')
+    if (!existsSync(uploadDir)) {
+      mkdirSync(uploadDir, { recursive: true })
+    }
+
     const formData = await request.formData()
     const file = formData.get('file') as File
 
@@ -43,7 +41,7 @@ export async function POST(request: NextRequest) {
     const timestamp = Date.now()
     const randomString = Math.random().toString(36).substring(2, 8)
     const filename = `receipt-${timestamp}-${randomString}.jpg`
-    const filepath = path.join(UPLOAD_DIR, filename)
+    const filepath = path.join(uploadDir, filename)
 
     // Convert file to buffer
     const bytes = await file.arrayBuffer()
