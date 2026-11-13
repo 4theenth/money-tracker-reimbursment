@@ -52,8 +52,7 @@ export default function KategoriPage() {
     icon: '📦',
   })
 
-  // Emoji picker options (imported from config)
-  // Edit emojis via: /admin/emoji-manager
+  const [availableEmojis, setAvailableEmojis] = useState<string[]>(emojiOptions)
 
   const colorOptions = [
     { name: 'Hijau', value: '#10b981' },
@@ -70,6 +69,23 @@ export default function KategoriPage() {
     fetchCategories()
     fetchReimbursementCategories()
   }, [showInactive])
+
+  useEffect(() => {
+    const fetchEmojis = async () => {
+      try {
+        const res = await fetch('/api/admin/emojis')
+        if (res.ok) {
+          const data = await res.json()
+          if (Array.isArray(data.emojis) && data.emojis.length > 0) {
+            setAvailableEmojis(data.emojis)
+          }
+        }
+      } catch {
+        // Fallback to default emojiOptions
+      }
+    }
+    fetchEmojis()
+  }, [])
 
   const fetchCategories = async () => {
     try {
@@ -457,7 +473,7 @@ export default function KategoriPage() {
                       Icon <span className="text-xs text-gray-500 dark:text-gray-400 font-normal">(Opsional)</span>
                     </label>
                     <div className="grid grid-cols-8 gap-2 max-h-40 overflow-y-auto p-2 border border-gray-300 dark:border-gray-600 rounded-lg">
-                      {emojiOptions.map((emoji) => (
+                      {availableEmojis.map((emoji) => (
                         <button
                           key={emoji}
                           type="button"
@@ -816,7 +832,7 @@ export default function KategoriPage() {
                       Icon <span className="text-xs text-gray-500 dark:text-gray-400 font-normal">(Opsional)</span>
                     </label>
                     <div className="grid grid-cols-8 gap-2 max-h-48 overflow-y-auto p-2 border border-gray-300 dark:border-gray-600 rounded-lg">
-                      {emojiOptions.map((emoji) => (
+                      {availableEmojis.map((emoji) => (
                         <button
                           key={emoji}
                           type="button"
