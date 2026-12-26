@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useNotification } from '@/contexts/NotificationContext'
 import { CATEGORY_NAME_MAX_LENGTH } from '@/lib/category-name'
+import { isSystemCategory } from '@/lib/system-categories'
 import { emojiOptions } from '@/lib/config/emojis'
 
 interface Category {
@@ -342,6 +343,10 @@ export default function KategoriPage() {
 
   const incomeCategories = categories.filter(c => c.type === 'income')
   const expenseCategories = categories.filter(c => c.type === 'expense')
+  const editingCategory = editingId ? categories.find((c) => c.id === editingId) : null
+  const isEditingSystemCategory = editingCategory
+    ? isSystemCategory(editingCategory.name, editingCategory.type)
+    : false
 
   return (
     <div className="p-4 md:p-8">
@@ -429,11 +434,18 @@ export default function KategoriPage() {
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       required
+                      disabled={isEditingSystemCategory}
                       maxLength={CATEGORY_NAME_MAX_LENGTH}
                       placeholder="Contoh: ATK Kantor"
-                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent dark:bg-gray-700 dark:text-white"
+                      className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent dark:bg-gray-700 dark:text-white disabled:opacity-60 disabled:cursor-not-allowed"
                     />
-                    <p className="mt-1 text-right text-xs text-ink-muted">{formData.name.length}/{CATEGORY_NAME_MAX_LENGTH}</p>
+                    {isEditingSystemCategory ? (
+                      <p className="mt-1 text-xs text-ink-muted">
+                        Nama dan tipe kategori sistem dikunci agar perhitungan saldo dan reimbursement tetap akurat. Anda tetap dapat mengubah icon dan warna.
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-right text-xs text-ink-muted">{formData.name.length}/{CATEGORY_NAME_MAX_LENGTH}</p>
+                    )}
                   </div>
 
                   {/* Type */}
@@ -444,8 +456,9 @@ export default function KategoriPage() {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
+                        disabled={isEditingSystemCategory}
                         onClick={() => setFormData({ ...formData, type: 'income' })}
-                        className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                        className={`px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                           formData.type === 'income'
                             ? 'bg-income-solid text-white'
                             : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -455,8 +468,9 @@ export default function KategoriPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={isEditingSystemCategory}
                         onClick={() => setFormData({ ...formData, type: 'expense' })}
-                        className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                        className={`px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
                           formData.type === 'expense'
                             ? 'bg-expense-solid text-white'
                             : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
@@ -577,7 +591,9 @@ export default function KategoriPage() {
               <p className="text-center py-8 text-gray-500 dark:text-gray-400">Belum ada kategori</p>
             ) : (
               <div className="space-y-2">
-                {incomeCategories.map((category) => (
+                {incomeCategories.map((category) => {
+                  const systemCat = isSystemCategory(category.name, category.type)
+                  return (
                   <div
                     key={category.id}
                     className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg ${
@@ -594,6 +610,11 @@ export default function KategoriPage() {
                         >
                           <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: category.color || '#6b7280' }} />
                           {category.name}
+                          {systemCat && (
+                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-status-info-light text-accent">
+                              Sistem
+                            </span>
+                          )}
                         </p>
                         {!category.isActive && (
                           <span className="text-xs text-status-danger">
@@ -609,19 +630,22 @@ export default function KategoriPage() {
                       >
                         Edit
                       </button>
-                      <button
-                        onClick={() => handleDelete(category)}
-                        className={`text-sm font-medium ${
-                          category.isActive
-                            ? 'text-status-danger hover:text-status-danger'
-                            : 'text-status-success hover:text-status-success'
-                        }`}
-                      >
-                        {category.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
+                      {!systemCat && (
+                        <button
+                          onClick={() => handleDelete(category)}
+                          className={`text-sm font-medium ${
+                            category.isActive
+                              ? 'text-status-danger hover:text-status-danger'
+                              : 'text-status-success hover:text-status-success'
+                          }`}
+                        >
+                          {category.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      )}
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -644,7 +668,9 @@ export default function KategoriPage() {
               <p className="text-center py-8 text-gray-500 dark:text-gray-400">Belum ada kategori</p>
             ) : (
               <div className="space-y-2">
-                {expenseCategories.map((category) => (
+                {expenseCategories.map((category) => {
+                  const systemCat = isSystemCategory(category.name, category.type)
+                  return (
                   <div
                     key={category.id}
                     className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg ${
@@ -661,6 +687,11 @@ export default function KategoriPage() {
                         >
                           <span aria-hidden="true" className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: category.color || '#6b7280' }} />
                           {category.name}
+                          {systemCat && (
+                            <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-status-info-light text-accent">
+                              Sistem
+                            </span>
+                          )}
                         </p>
                         {!category.isActive && (
                           <span className="text-xs text-status-danger">
@@ -676,19 +707,22 @@ export default function KategoriPage() {
                       >
                         Edit
                       </button>
-                      <button
-                        onClick={() => handleDelete(category)}
-                        className={`text-sm font-medium ${
-                          category.isActive
-                            ? 'text-status-danger hover:text-status-danger'
-                            : 'text-status-success hover:text-status-success'
-                        }`}
-                      >
-                        {category.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </button>
+                      {!systemCat && (
+                        <button
+                          onClick={() => handleDelete(category)}
+                          className={`text-sm font-medium ${
+                            category.isActive
+                              ? 'text-status-danger hover:text-status-danger'
+                              : 'text-status-success hover:text-status-success'
+                          }`}
+                        >
+                          {category.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        </button>
+                      )}
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>

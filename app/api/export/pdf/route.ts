@@ -1,10 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import PDFDocument from 'pdfkit'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, parseLocalDateBoundary } from '@/lib/utils'
 import * as fs from 'fs'
 import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
 import { resolveUploadPath } from '@/lib/paths'
+
+const INDONESIAN_MONTHS = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+]
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,29 +29,25 @@ export async function POST(request: NextRequest) {
     let periodLabel: string
     let filePeriodSuffix: string
 
-    // NEW: Support date range
     if (reqStartDate && reqEndDate) {
-      const [sYear, sMonth, sDay] = reqStartDate.split('-').map(Number)
-      const [eYear, eMonth, eDay] = reqEndDate.split('-').map(Number)
+      const parsedStart = parseLocalDateBoundary(reqStartDate, 'start')
+      const parsedEnd = parseLocalDateBoundary(reqEndDate, 'end')
+      if (!parsedStart || !parsedEnd) {
+        return NextResponse.json(
+          { error: 'Rentang tanggal tidak valid' },
+          { status: 400 }
+        )
+      }
 
-      // Timezone-safe boundaries covering both local and UTC representations
-      startDate = new Date(Math.min(
-        new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0).getTime(),
-        Date.UTC(sYear, sMonth - 1, sDay, 0, 0, 0, 0)
-      ))
-      endDate = new Date(Math.max(
-        new Date(eYear, eMonth - 1, eDay, 23, 59, 59, 999).getTime(),
-        Date.UTC(eYear, eMonth - 1, eDay, 23, 59, 59, 999)
-      ))
+      startDate = parsedStart
+      endDate = parsedEnd
 
-      // Format period label in formal Indonesian matching UI
-      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-      const startDay = sDay
-      const startMonth = months[sMonth - 1]
-      const startYear = sYear
-      const endDay = eDay
-      const endMonth = months[eMonth - 1]
-      const endYear = eYear
+      const startDay = parsedStart.getDate()
+      const startMonth = INDONESIAN_MONTHS[parsedStart.getMonth()]
+      const startYear = parsedStart.getFullYear()
+      const endDay = parsedEnd.getDate()
+      const endMonth = INDONESIAN_MONTHS[parsedEnd.getMonth()]
+      const endYear = parsedEnd.getFullYear()
 
       if (reqStartDate === reqEndDate) {
         periodLabel = `${startDay} ${startMonth} ${startYear}`
@@ -54,18 +55,14 @@ export async function POST(request: NextRequest) {
         periodLabel = `${startDay} ${startMonth} ${startYear} - ${endDay} ${endMonth} ${endYear}`
       }
       filePeriodSuffix = `${reqStartDate}_to_${reqEndDate}`
-    }
-    // LEGACY: Support old selectedMonth format (backward compatibility)
-    else if (selectedMonth) {
+    } else if (selectedMonth) {
       const [year, month] = selectedMonth.split('-').map(Number)
-      startDate = new Date(year, month - 1, 1)
-      endDate = new Date(year, month, 0, 23, 59, 59)
+      startDate = new Date(year, month - 1, 1, 0, 0, 0, 0)
+      endDate = new Date(year, month, 0, 23, 59, 59, 999)
 
-      const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
-      periodLabel = `${months[month - 1]} ${year}`
+      periodLabel = `${INDONESIAN_MONTHS[month - 1]} ${year}`
       filePeriodSuffix = `${selectedMonth}`
-    }
-    else {
+    } else {
       return NextResponse.json(
         { error: 'Missing date range (startDate & endDate) or selectedMonth' },
         { status: 400 }

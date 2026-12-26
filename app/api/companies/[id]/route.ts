@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { resolveUploadPath } from '@/lib/paths'
-import * as fs from 'fs'
+import { deleteUploadFileIfExists } from '@/lib/paths'
+import { parsePositiveIntId } from '@/lib/utils'
 
 // GET /api/companies/[id] - Get single company
 export async function GET(
@@ -10,8 +10,13 @@ export async function GET(
 ) {
   try {
     const params = await context.params
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid company ID' }, { status: 400 })
+    }
+
     const company = await prisma.companyProfile.findUnique({
-      where: { id: parseInt(params.id) }
+      where: { id },
     })
 
     if (!company) {
@@ -38,28 +43,46 @@ export async function PATCH(
 ) {
   try {
     const params = await context.params
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid company ID' }, { status: 400 })
+    }
+
+    const existing = await prisma.companyProfile.findUnique({ where: { id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Company not found' }, { status: 404 })
+    }
+
     const body = await request.json()
     const { name, logoPath, isDefault } = body
 
     // If setting as default, unset all other defaults first
     if (isDefault) {
       await prisma.companyProfile.updateMany({
-        where: { 
+        where: {
           isDefault: true,
-          id: { not: parseInt(params.id) }
+          id: { not: id },
         },
-        data: { isDefault: false }
+        data: { isDefault: false },
       })
     }
 
     const company = await prisma.companyProfile.update({
-      where: { id: parseInt(params.id) },
+      where: { id },
       data: {
         ...(name && { name }),
         ...(logoPath !== undefined && { logoPath }),
-        ...(isDefault !== undefined && { isDefault })
-      }
+        ...(isDefault !== undefined && { isDefault }),
+      },
     })
+
+    if (
+      logoPath !== undefined &&
+      existing.logoPath &&
+      existing.logoPath !== logoPath
+    ) {
+      deleteUploadFileIfExists(existing.logoPath)
+    }
 
     return NextResponse.json(company)
   } catch (error) {
@@ -78,47 +101,31 @@ export async function DELETE(
 ) {
   try {
     const params = await context.params
-    console.log('[DELETE] Company ID:', params.id)
-    
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid company ID' }, { status: 400 })
+    }
+
     const company = await prisma.companyProfile.findUnique({
-      where: { id: parseInt(params.id) }
+      where: { id },
     })
 
-    console.log('[DELETE] Found company:', company)
-
     if (!company) {
-      console.error('[DELETE] Company not found')
       return NextResponse.json(
         { error: 'Company not found' },
         { status: 404 }
       )
     }
 
-    // Delete logo file if exists
-    if (company.logoPath) {
-      try {
-        const logoFullPath = resolveUploadPath(company.logoPath)
-        console.log('[DELETE] Logo path:', logoFullPath)
-        console.log('[DELETE] Logo exists?', fs.existsSync(logoFullPath))
-        
-        if (fs.existsSync(logoFullPath)) {
-          fs.unlinkSync(logoFullPath)
-          console.log('[DELETE] Logo file deleted')
-        }
-      } catch (error) {
-        console.error('[DELETE] Error deleting logo file:', error)
-      }
-    }
-
-    console.log('[DELETE] Attempting to delete company from database...')
     await prisma.companyProfile.delete({
-      where: { id: parseInt(params.id) }
+      where: { id },
     })
-    console.log('[DELETE] Company deleted successfully')
+
+    deleteUploadFileIfExists(company.logoPath)
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('[DELETE] Error deleting company:', error)
+    console.error('Error deleting company:', error)
     return NextResponse.json(
       { error: 'Failed to delete company', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }

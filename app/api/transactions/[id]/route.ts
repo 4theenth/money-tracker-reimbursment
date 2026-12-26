@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { deleteTransactionWithLinks, recalculateBalances } from '@/lib/reimbursements'
+import { parsePositiveIntId } from '@/lib/utils'
 
 interface RouteContext {
   params: Promise<{ id: string }>
@@ -13,8 +14,13 @@ export async function GET(
 ) {
   try {
     const params = await Promise.resolve(context.params)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 })
+    }
+
     const transaction = await prisma.transaction.findUnique({
-      where: { id: parseInt(params.id) },
+      where: { id },
       include: { category: true },
     })
 
@@ -42,14 +48,29 @@ export async function PUT(
 ) {
   try {
     const params = await Promise.resolve(context.params)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 })
+    }
+
     const body = await request.json()
     const { date, categoryId, description, income, expense, isSaving, savingsLocation } = body
-    const id = parseInt(params.id)
+
+    if (income !== undefined && (!Number.isFinite(Number(income)) || Number(income) < 0)) {
+      return NextResponse.json({ error: 'Nominal pemasukan tidak valid' }, { status: 400 })
+    }
+    if (expense !== undefined && (!Number.isFinite(Number(expense)) || Number(expense) < 0)) {
+      return NextResponse.json({ error: 'Nominal pengeluaran tidak valid' }, { status: 400 })
+    }
 
     const existing = await prisma.transaction.findUnique({
       where: { id },
       include: { reimbursement: true, reimbursementPayment: true },
     })
+
+    if (!existing) {
+      return NextResponse.json({ error: 'Transaction not found' }, { status: 404 })
+    }
 
     // A claim's payment always equals the claim, so only its date, account and note can change
     if (existing?.reimbursementPayment) {
@@ -115,7 +136,11 @@ export async function DELETE(
 ) {
   try {
     const params = await Promise.resolve(context.params)
-    await deleteTransactionWithLinks(parseInt(params.id))
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid transaction ID' }, { status: 400 })
+    }
+    await deleteTransactionWithLinks(id)
 
     return NextResponse.json({ success: true })
   } catch (error) {

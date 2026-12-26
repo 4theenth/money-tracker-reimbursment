@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { categoryNameError, normalizeCategoryName } from '@/lib/category-name'
+import { parsePositiveIntId } from '@/lib/utils'
 
 type Context = { params: Promise<{ id: string }> }
 
@@ -8,7 +9,10 @@ type Context = { params: Promise<{ id: string }> }
 export async function PUT(request: Request, context: Context) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid category ID' }, { status: 400 })
+    }
     const body = await request.json()
     const { icon, isActive } = body
     const name = normalizeCategoryName(body.name)
@@ -50,7 +54,10 @@ export async function PUT(request: Request, context: Context) {
 export async function DELETE(_request: Request, context: Context) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid category ID' }, { status: 400 })
+    }
 
     const existing = await prisma.reimbursementCategory.findUnique({ where: { id } })
     if (!existing) {

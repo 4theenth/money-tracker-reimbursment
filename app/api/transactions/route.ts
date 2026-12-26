@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { recalculateBalances } from '@/lib/reimbursements'
+import { parseLocalDateBoundary, parsePositiveIntId } from '@/lib/utils'
 
 // GET /api/transactions - List all transactions with filters
 export async function GET(request: NextRequest) {
@@ -11,11 +14,14 @@ export async function GET(request: NextRequest) {
     const endDate = searchParams.get('endDate')
     const search = searchParams.get('search')
 
-    // Build where clause
-    const where: any = {}
+    const where: Prisma.TransactionWhereInput = {}
 
     if (categoryId) {
-      where.categoryId = parseInt(categoryId)
+      const parsedCatId = parsePositiveIntId(categoryId)
+      if (!parsedCatId) {
+        return NextResponse.json({ error: 'Invalid categoryId' }, { status: 400 })
+      }
+      where.categoryId = parsedCatId
     }
 
     if (type === 'income') {
@@ -24,11 +30,23 @@ export async function GET(request: NextRequest) {
       where.expense = { gt: 0 }
     }
 
-    if (startDate && endDate) {
-      where.date = {
-        gte: new Date(startDate),
-        lte: new Date(endDate),
+    if (startDate || endDate) {
+      const dateFilter: Prisma.DateTimeFilter = {}
+      if (startDate) {
+        const parsedStart = parseLocalDateBoundary(startDate, 'start')
+        if (!parsedStart) {
+          return NextResponse.json({ error: 'Invalid startDate' }, { status: 400 })
+        }
+        dateFilter.gte = parsedStart
       }
+      if (endDate) {
+        const parsedEnd = parseLocalDateBoundary(endDate, 'end')
+        if (!parsedEnd) {
+          return NextResponse.json({ error: 'Invalid endDate' }, { status: 400 })
+        }
+        dateFilter.lte = parsedEnd
+      }
+      where.date = dateFilter
     }
 
     if (search) {
@@ -42,20 +60,21 @@ export async function GET(request: NextRequest) {
       include: {
         category: true,
       },
-      orderBy: {
-        date: 'desc',
-      },
+      orderBy: [{ date: 'desc' }, { id: 'desc' }],
     })
 
     // Calculate balance for each transaction
     let runningBalance = 0
-    const transactionsWithBalance = transactions.reverse().map(t => {
-      runningBalance += (t.income - t.expense)
-      return {
-        ...t,
-        calculatedBalance: runningBalance,
-      }
-    }).reverse()
+    const transactionsWithBalance = [...transactions]
+      .reverse()
+      .map((t) => {
+        runningBalance += t.income - t.expense
+        return {
+          ...t,
+          calculatedBalance: runningBalance,
+        }
+      })
+      .reverse()
 
     return NextResponse.json(transactionsWithBalance)
   } catch (error) {
@@ -73,63 +92,76 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { date, categoryId, description, income, expense, savingsLocation } = body
 
-    // Validation
-    if (!date || !categoryId || !description) {
+    if (!date || !categoryId || !description || typeof description !== 'string' || !description.trim()) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
       )
     }
 
-    if ((income || 0) === 0 && (expense || 0) === 0) {
+    const parsedCategoryId = parsePositiveIntId(String(categoryId))
+    if (!parsedCategoryId) {
+      return NextResponse.json({ error: 'Invalid categoryId' }, { status: 400 })
+    }
+
+    const parsedDate = new Date(date)
+    if (Number.isNaN(parsedDate.getTime())) {
+      return NextResponse.json({ error: 'Invalid date' }, { status: 400 })
+    }
+
+    const incomeNum = income === undefined || income === null || income === '' ? 0 : Number(income)
+    const expenseNum = expense === undefined || expense === null || expense === '' ? 0 : Number(expense)
+
+    if (!Number.isFinite(incomeNum) || !Number.isFinite(expenseNum) || incomeNum < 0 || expenseNum < 0) {
+      return NextResponse.json(
+        { error: 'Nominal harus berupa angka positif yang valid' },
+        { status: 400 }
+      )
+    }
+
+    if (incomeNum === 0 && expenseNum === 0) {
       return NextResponse.json(
         { error: 'Either income or expense must be greater than 0' },
         { status: 400 }
       )
     }
 
-    if ((income || 0) > 0 && (expense || 0) > 0) {
+    if (incomeNum > 0 && expenseNum > 0) {
       return NextResponse.json(
         { error: 'Cannot have both income and expense in same transaction' },
         { status: 400 }
       )
     }
 
-    // Get category to check if it's savings
     const category = await prisma.category.findUnique({
-      where: { id: parseInt(categoryId) }
+      where: { id: parsedCategoryId },
     })
 
-    // Auto-set isSaving if category is "Tabungan" or savings-related
-    const isTabungan = category?.name === 'Tabungan' || 
-                       category?.name === 'Penarikan Tabungan' ||
-                       category?.name === 'Bunga Tabungan'
+    if (!category) {
+      return NextResponse.json(
+        { error: 'Kategori tidak ditemukan' },
+        { status: 404 }
+      )
+    }
 
-    // Get previous balance
-    const lastTransaction = await prisma.transaction.findFirst({
-      where: {
-        date: { lte: new Date(date) }
-      },
-      orderBy: { date: 'desc' }
-    })
+    const isTabungan =
+      category.name === 'Tabungan' ||
+      category.name === 'Penarikan Tabungan' ||
+      category.name === 'Bunga Tabungan'
 
-    const previousBalance = lastTransaction?.balance || 0
-    const newBalance = previousBalance + (income || 0) - (expense || 0)
+    const resolvedLocation =
+      savingsLocation && typeof savingsLocation === 'string' && savingsLocation.trim()
+        ? savingsLocation.trim()
+        : 'Tunai / Dompet'
 
-    // Resolve payment source / savings location (defaults to 'Tunai / Dompet')
-    const resolvedLocation = savingsLocation && typeof savingsLocation === 'string' && savingsLocation.trim()
-      ? savingsLocation.trim()
-      : 'Tunai / Dompet'
-
-    // Create transaction
     const transaction = await prisma.transaction.create({
       data: {
-        date: new Date(date),
-        categoryId: parseInt(categoryId),
-        description,
-        income: income || 0,
-        expense: expense || 0,
-        balance: newBalance,
+        date: parsedDate,
+        categoryId: parsedCategoryId,
+        description: description.trim(),
+        income: incomeNum,
+        expense: expenseNum,
+        balance: 0,
         isSaving: isTabungan,
         savingsLocation: resolvedLocation,
       },
@@ -138,31 +170,19 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    // Recalculate balances for transactions after this one
-    await recalculateBalances(transaction.id)
+    await recalculateBalances()
 
-    return NextResponse.json(transaction, { status: 201 })
+    const refreshed = await prisma.transaction.findUnique({
+      where: { id: transaction.id },
+      include: { category: true },
+    })
+
+    return NextResponse.json(refreshed ?? transaction, { status: 201 })
   } catch (error) {
     console.error('Error creating transaction:', error)
     return NextResponse.json(
       { error: 'Failed to create transaction' },
       { status: 500 }
     )
-  }
-}
-
-// Helper function to recalculate balances
-async function recalculateBalances(fromTransactionId: number) {
-  const transactions = await prisma.transaction.findMany({
-    orderBy: { date: 'asc' },
-  })
-
-  let balance = 0
-  for (const transaction of transactions) {
-    balance = balance + transaction.income - transaction.expense
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: { balance },
-    })
   }
 }

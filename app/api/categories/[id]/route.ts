@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { categoryNameError, normalizeCategoryName } from '@/lib/category-name'
+import { isSystemCategory } from '@/lib/system-categories'
+import { parsePositiveIntId } from '@/lib/utils'
 
 // PUT /api/categories/[id] - Update category
 export async function PUT(
@@ -9,7 +11,10 @@ export async function PUT(
 ) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid category ID' }, { status: 400 })
+    }
     const body = await request.json()
     const { type, icon, color, isActive } = body
     const name = normalizeCategoryName(body.name)
@@ -44,6 +49,21 @@ export async function PUT(
         { error: 'Category not found' },
         { status: 404 }
       )
+    }
+
+    if (isSystemCategory(existing.name, existing.type)) {
+      if (name !== existing.name || type !== existing.type) {
+        return NextResponse.json(
+          { error: `Kategori sistem "${existing.name}" tidak dapat diubah nama atau tipenya` },
+          { status: 400 }
+        )
+      }
+      if (isActive === false) {
+        return NextResponse.json(
+          { error: `Kategori sistem "${existing.name}" tidak dapat dinonaktifkan` },
+          { status: 400 }
+        )
+      }
     }
 
     // Check duplicate name (exclude current category)
@@ -90,7 +110,10 @@ export async function DELETE(
 ) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid category ID' }, { status: 400 })
+    }
 
     // Check if category exists
     const existing = await prisma.category.findUnique({
@@ -106,6 +129,13 @@ export async function DELETE(
       return NextResponse.json(
         { error: 'Category not found' },
         { status: 404 }
+      )
+    }
+
+    if (isSystemCategory(existing.name, existing.type)) {
+      return NextResponse.json(
+        { error: `Kategori sistem "${existing.name}" tidak dapat dinonaktifkan` },
+        { status: 400 }
       )
     }
 

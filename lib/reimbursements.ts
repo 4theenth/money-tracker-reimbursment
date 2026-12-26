@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { deleteUploadFileIfExists } from '@/lib/paths'
 
 const PAYMENT_CATEGORY_NAME = 'Reimbursement Diterima'
 
@@ -10,17 +11,29 @@ const REIMBURSEMENT_INCLUDE = {
 
 export async function recalculateBalances() {
   const transactions = await prisma.transaction.findMany({
-    orderBy: { date: 'asc' },
+    select: { id: true, income: true, expense: true, balance: true },
+    orderBy: [{ date: 'asc' }, { id: 'asc' }],
   })
 
+  const updates: Array<{ id: number; balance: number }> = []
   let balance = 0
   for (const transaction of transactions) {
     balance = balance + transaction.income - transaction.expense
-    await prisma.transaction.update({
-      where: { id: transaction.id },
-      data: { balance },
-    })
+    if (transaction.balance !== balance) {
+      updates.push({ id: transaction.id, balance })
+    }
   }
+
+  if (updates.length === 0) return
+
+  await prisma.$transaction(
+    updates.map((u) =>
+      prisma.transaction.update({
+        where: { id: u.id },
+        data: { balance: u.balance },
+      })
+    )
+  )
 }
 
 async function getPaymentCategoryId(tx: Prisma.TransactionClient) {
@@ -83,12 +96,17 @@ export async function setReimbursementStatus(id: number, status: 'pending' | 'pa
 
 /** Removes the claim and its recorded payment. The original expense stays. */
 export async function deleteReimbursement(id: number) {
+  let receiptToDelete: string | null = null
+
   await prisma.$transaction(async (tx) => {
     const deleted = await tx.reimbursement.delete({ where: { id } })
+    receiptToDelete = deleted.receiptPhoto
     if (deleted.paymentTransactionId) {
       await tx.transaction.delete({ where: { id: deleted.paymentTransactionId } })
     }
   })
+
+  deleteUploadFileIfExists(receiptToDelete)
   await recalculateBalances()
 }
 
@@ -97,11 +115,17 @@ export async function deleteReimbursement(id: number) {
  * payment itself returns the claim to unpaid.
  */
 export async function deleteTransactionWithLinks(id: number) {
+  let receiptToDelete: string | null = null
+
   await prisma.$transaction(async (tx) => {
     const transaction = await tx.transaction.findUniqueOrThrow({
       where: { id },
       include: { reimbursement: true, reimbursementPayment: true },
     })
+
+    if (transaction.reimbursement?.receiptPhoto) {
+      receiptToDelete = transaction.reimbursement.receiptPhoto
+    }
 
     if (transaction.reimbursementPayment) {
       await tx.reimbursement.update({
@@ -116,5 +140,7 @@ export async function deleteTransactionWithLinks(id: number) {
       await tx.transaction.delete({ where: { id: transaction.reimbursement.paymentTransactionId } })
     }
   })
+
+  deleteUploadFileIfExists(receiptToDelete)
   await recalculateBalances()
 }

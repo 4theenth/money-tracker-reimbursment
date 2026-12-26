@@ -109,7 +109,8 @@ export async function getBudgetPlanningData(
   const actualExpenseMap = new Map<number, number>()
 
   for (const t of transactions) {
-    if (t.income > 0) {
+    // Internal transfers from savings back to cash are not new monthly income
+    if (t.income > 0 && t.category?.name !== 'Penarikan Tabungan') {
       actualIncome += t.income
     }
     if (t.expense > 0) {

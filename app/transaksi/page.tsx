@@ -114,6 +114,7 @@ export default function TransaksiPage() {
           amount: parseFloat(formData.amount),
           notes: formData.notes || null,
           receiptPhoto: formData.receiptPhoto || null,
+          savingsLocation: formData.savingsLocation || 'Tunai / Dompet',
         }
 
         if (editingId) {
@@ -184,7 +185,7 @@ export default function TransaksiPage() {
         description: '',
         type: 'expense',
         amount: '',
-        savingsLocation: '',
+        savingsLocation: 'Tunai / Dompet',
         officeCategoryId: '',
         receiptPhoto: '',
         notes: '',

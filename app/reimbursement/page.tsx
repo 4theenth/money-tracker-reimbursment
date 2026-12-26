@@ -8,6 +8,7 @@ import ImageUpload from '@/components/ImageUpload'
 import ExportModal from '@/components/ExportModal'
 import CompanyManagementModal from '@/components/CompanyManagementModal'
 import DateRangePicker from '@/components/DateRangePicker'
+import SavingsLocationField from '@/components/SavingsLocationField'
 import Select from '@/components/ui/Select'
 import DatePickerInput from '@/components/ui/DatePickerInput'
 
@@ -68,7 +69,8 @@ export default function ReimbursementPage() {
     description: '',
     amount: '',
     notes: '',
-    receiptPhoto: ''
+    receiptPhoto: '',
+    savingsLocation: 'Tunai / Dompet',
   })
   const [reimbursementCategories, setReimbursementCategories] = useState<ReimbursementCategory[]>([])
 
@@ -200,7 +202,8 @@ export default function ReimbursementPage() {
           description: formData.description,
           amount,
           notes: formData.notes,
-          receiptPhoto: formData.receiptPhoto || null
+          receiptPhoto: formData.receiptPhoto || null,
+          savingsLocation: formData.savingsLocation || 'Tunai / Dompet',
         })
       })
 
@@ -217,7 +220,8 @@ export default function ReimbursementPage() {
         description: '',
         amount: '',
         notes: '',
-        receiptPhoto: ''
+        receiptPhoto: '',
+        savingsLocation: 'Tunai / Dompet',
       })
       fetchReimbursements()
     } catch (error: any) {
@@ -615,6 +619,15 @@ export default function ReimbursementPage() {
                     }))}
                   />
                 </div>
+
+                {/* Sumber Dana / Rekening Pembayaran */}
+                <SavingsLocationField
+                  value={formData.savingsLocation || 'Tunai / Dompet'}
+                  onChange={(value) => setFormData({ ...formData, savingsLocation: value })}
+                  type="expense"
+                  isSaving={false}
+                  required={false}
+                />
 
                 {/* Description */}
                 <div>
