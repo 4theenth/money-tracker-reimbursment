@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { PrismaClient } from '@prisma/client'
 import PDFDocument from 'pdfkit'
 import { formatCurrency } from '@/lib/utils'
 import * as fs from 'fs'
-import * as path from 'path'
 import sharp from 'sharp'
 import { prisma } from '@/lib/prisma'
+import { resolveUploadPath } from '@/lib/paths'
 
 export async function POST(request: NextRequest) {
   try {
@@ -137,7 +136,7 @@ export async function POST(request: NextRequest) {
         } 
         // Otherwise it's a file path
         else {
-          const imagePath = path.join(process.cwd(), 'public', companyLogo)
+          const imagePath = resolveUploadPath(companyLogo)
           console.log('Processing as file path:', imagePath)
           console.log('File exists?', fs.existsSync(imagePath))
           
@@ -272,7 +271,7 @@ export async function POST(request: NextRequest) {
       // Photo (right side, inline)
       if (reimb.receiptPhoto) {
         try {
-          const imagePath = path.join(process.cwd(), 'public', reimb.receiptPhoto)
+          const imagePath = resolveUploadPath(reimb.receiptPhoto)
           
           if (fs.existsSync(imagePath)) {
             // Convert to JPEG buffer using sharp for PDFKit compatibility (handles WebP, PNG, JPG)

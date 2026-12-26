@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { deleteTransactionWithLinks, recalculateBalances } from '@/lib/reimbursements'
 
 interface RouteContext {
-  params: Promise<{ id: string }> | { id: string }
+  params: Promise<{ id: string }>
 }
 
 // GET /api/transactions/[id] - Get single transaction

@@ -71,16 +71,27 @@ npm install
 
 ### 3. Setup Database
 
-Generate Prisma Client dan buat database:
+Generate Prisma Client:
 
 ```bash
 npx prisma generate
-npx prisma migrate dev
 ```
 
-Database SQLite akan dibuat di `prisma/dev.db`.
+Saat server dijalankan (`npm run dev` atau `npm start`), runner migrasi otomatis di `lib/db-migrate.ts` akan membaca file SQL di `prisma/migrations/`, membuat tabel (serta mengisi kategori dan pengaturan bawaan jika database masih kosong), dan mencatat riwayat migrasi di tabel `_app_migrations`.
 
-### 4. Setup Environment (Optional)
+Untuk mematikan migrasi otomatis saat pengembangan lokal, atur environment variable `APP_AUTO_MIGRATE=0`.
+
+### 4. Perubahan Skema Database (Migrasi Baru)
+
+Setiap ada perubahan pada `prisma/schema.prisma`, **jangan gunakan `prisma db push`** agar perubahan skema tetap tercatat bagi aplikasi desktop maupun web. Gunakan perintah berikut untuk membuat file SQL migrasi baru:
+
+```bash
+npx prisma migrate dev --create-only --name nama_perubahan
+```
+
+Periksa file `migration.sql` yang dihasilkan di `prisma/migrations/<timestamp>_nama_perubahan/migration.sql`, lalu jalankan ulang server aplikasi (dan `npx prisma generate`) agar migrasi diterapkan secara otomatis oleh `lib/db-migrate.ts`.
+
+### 5. Setup Environment (Optional)
 
 Buat file `.env` jika diperlukan konfigurasi custom:
 
@@ -88,7 +99,7 @@ Buat file `.env` jika diperlukan konfigurasi custom:
 DATABASE_URL="file:./dev.db"
 ```
 
-### 5. Seed Initial Data (Optional)
+### 6. Seed Initial Data (Optional)
 
 Untuk menambahkan data contoh:
 

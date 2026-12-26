@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { resolveUploadPath } from '@/lib/paths'
 import * as fs from 'fs'
-import * as path from 'path'
 
 // GET /api/companies/[id] - Get single company
 export async function GET(
@@ -97,7 +97,7 @@ export async function DELETE(
     // Delete logo file if exists
     if (company.logoPath) {
       try {
-        const logoFullPath = path.join(process.cwd(), 'public', company.logoPath)
+        const logoFullPath = resolveUploadPath(company.logoPath)
         console.log('[DELETE] Logo path:', logoFullPath)
         console.log('[DELETE] Logo exists?', fs.existsSync(logoFullPath))
         

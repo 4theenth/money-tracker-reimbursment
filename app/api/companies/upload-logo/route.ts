@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { writeFile, mkdir } from 'fs/promises'
+import { mkdir } from 'fs/promises'
 import * as path from 'path'
 import * as fs from 'fs'
 import sharp from 'sharp'
+import { getUploadsDir } from '@/lib/paths'
 
 export async function POST(request: NextRequest) {
   try {
@@ -25,14 +26,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Create upload directory if not exists
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads', 'company-logos')
+    const uploadDir = path.join(getUploadsDir(), 'company-logos')
     if (!fs.existsSync(uploadDir)) {
       await mkdir(uploadDir, { recursive: true })
     }
 
     // Generate unique filename
     const timestamp = Date.now()
-    const ext = path.extname(file.name)
     const filename = `company-logo-${timestamp}.png`
     const filepath = path.join(uploadDir, filename)
 
