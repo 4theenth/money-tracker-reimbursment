@@ -9,6 +9,7 @@ export interface StandaloneServerOptions {
   isPackaged: boolean
   appPath: string
   resourcesPath: string
+  desktopToken?: string
 }
 
 export interface RunningStandaloneServer {
@@ -137,6 +138,7 @@ export async function startStandaloneServer(
     NODE_ENV: 'production',
     MONEY_TRACKER_DATA_DIR: options.userDataDir,
     DATABASE_URL: dbUrl,
+    ...(options.desktopToken ? { MONEY_TRACKER_DESKTOP_TOKEN: options.desktopToken } : {}),
   }
 
   const child = spawn(process.execPath, [serverScript], {

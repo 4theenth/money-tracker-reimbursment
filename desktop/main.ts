@@ -1,3 +1,4 @@
+import * as crypto from 'crypto'
 import * as fs from 'fs'
 import * as path from 'path'
 import {
@@ -12,12 +13,22 @@ import {
 } from 'electron'
 import { startStandaloneServer, type RunningStandaloneServer } from './server'
 import { checkForUpdates, GITHUB_REPO_URL } from './updater'
+import {
+  applyBackupRestore,
+  createLiveBackupZip,
+  createPreRestoreBackup,
+  formatDateStamp,
+  runDailyAutoBackup,
+  validateAndInspectBackupZip,
+} from './backup'
 
 app.setName('Money Tracker')
 
 let mainWindow: BrowserWindow | null = null
 let runningServer: RunningStandaloneServer | null = null
 let isQuitting = false
+let isRestoring = false
+const desktopToken = crypto.randomBytes(32).toString('hex')
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -34,7 +45,7 @@ function getThemeColors() {
   }
 }
 
-function buildSplashDataUrl(): string {
+function buildSplashDataUrl(subtitle = 'Menyiapkan aplikasi dan database lokal...'): string {
   const { bg, fg, muted, accent } = getThemeColors()
   const html = `<!doctype html>
 <html lang="id">
@@ -54,7 +65,7 @@ function buildSplashDataUrl(): string {
   <div class="box">
     <div class="spinner"></div>
     <h1>Money Tracker</h1>
-    <p>Menyiapkan aplikasi dan database lokal...</p>
+    <p>${subtitle}</p>
   </div>
 </body>
 </html>`
@@ -98,6 +109,186 @@ function openExternalIfSafe(targetUrl: string): void {
   }
 }
 
+async function installDesktopSessionCookie(serverUrl: string): Promise<void> {
+  await session.defaultSession.cookies.set({
+    url: serverUrl,
+    name: 'mt_desktop_token',
+    value: desktopToken,
+    httpOnly: true,
+    sameSite: 'lax',
+  })
+}
+
+async function handleManualBackup(userDataDir: string): Promise<void> {
+  if (!runningServer || !mainWindow || isRestoring) return
+
+  const defaultName = `money-tracker-backup-${formatDateStamp()}.zip`
+  const saveResult = await dialog.showSaveDialog(mainWindow, {
+    title: 'Cadangkan Data Money Tracker',
+    defaultPath: path.join(app.getPath('documents'), defaultName),
+    filters: [{ name: 'Arsip Cadangan ZIP', extensions: ['zip'] }],
+  })
+
+  if (saveResult.canceled || !saveResult.filePath) {
+    return
+  }
+
+  try {
+    await createLiveBackupZip({
+      userDataDir,
+      serverUrl: runningServer.url,
+      desktopToken,
+      appVersion: app.getVersion(),
+      outputZipPath: saveResult.filePath,
+    })
+
+    await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Cadangan Berhasil Dibuat',
+      message: 'Data keuangan dan foto struk berhasil dicadangkan.',
+      detail: `Lokasi file:\n${saveResult.filePath}`,
+      buttons: ['OK'],
+    })
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    await dialog.showMessageBox(mainWindow, {
+      type: 'error',
+      title: 'Gagal Mencadangkan Data',
+      message: 'Terjadi kesalahan saat membuat file cadangan.',
+      detail: msg,
+      buttons: ['OK'],
+    })
+  }
+}
+
+async function handleRestoreBackup(userDataDir: string, logsDir: string): Promise<void> {
+  if (!runningServer || !mainWindow || isRestoring) return
+
+  const openResult = await dialog.showOpenDialog(mainWindow, {
+    title: 'Pulihkan Data atau Impor dari Versi Web',
+    properties: ['openFile'],
+    filters: [{ name: 'Arsip Cadangan ZIP', extensions: ['zip'] }],
+  })
+
+  if (openResult.canceled || openResult.filePaths.length === 0) {
+    return
+  }
+
+  const chosenZipPath = openResult.filePaths[0]
+  let parsedBackup
+  try {
+    const zipBuffer = fs.readFileSync(chosenZipPath)
+    parsedBackup = validateAndInspectBackupZip(zipBuffer)
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    await dialog.showMessageBox(mainWindow, {
+      type: 'error',
+      title: 'File Cadangan Tidak Valid',
+      message: 'File yang dipilih tidak dapat dipulihkan.',
+      detail: msg,
+      buttons: ['OK'],
+    })
+    return
+  }
+
+  const sourceLabel =
+    parsedBackup.sourceType === 'desktop'
+      ? 'Cadangan Money Tracker Desktop'
+      : 'Impor Data Money Tracker Versi Web'
+
+  const confirmResult = await dialog.showMessageBox(mainWindow, {
+    type: 'warning',
+    title: 'Konfirmasi Pemulihan Data',
+    message: 'Data keuangan saat ini akan diganti dengan isi file cadangan.',
+    detail: [
+      `Sumber arsip: ${sourceLabel}`,
+      `Jumlah berkas struk/logo di arsip: ${parsedBackup.uploadFiles.length} file`,
+      '',
+      'Cadangan otomatis dari data sekarang akan disimpan terlebih dahulu di folder backups sebelum pemulihan dijalankan.',
+    ].join('\n'),
+    buttons: ['Pulihkan Sekarang', 'Batal'],
+    defaultId: 1,
+    cancelId: 1,
+  })
+
+  if (confirmResult.response !== 0) {
+    return
+  }
+
+  isRestoring = true
+  try {
+    // 1. Save safety backup of current data before stopping server
+    await createPreRestoreBackup({
+      userDataDir,
+      serverUrl: runningServer.url,
+      desktopToken,
+      appVersion: app.getVersion(),
+    })
+
+    // 2. Show loading screen while swapping database and restarting server
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      await mainWindow.loadURL(buildSplashDataUrl('Memulihkan data dan memulai ulang server lokal...'))
+    }
+
+    // 3. Stop running server cleanly
+    const previousServer = runningServer
+    runningServer = null
+    await previousServer.stop()
+
+    // 4. Replace database and uploads folder
+    applyBackupRestore({ userDataDir, parsedBackup })
+
+    // 5. Start fresh standalone server (auto-migrates older schemas automatically)
+    runningServer = await startStandaloneServer({
+      userDataDir,
+      logsDir,
+      isPackaged: app.isPackaged,
+      appPath: app.getAppPath(),
+      resourcesPath: process.resourcesPath,
+      desktopToken,
+    })
+
+    await installDesktopSessionCookie(runningServer.url)
+
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      await mainWindow.loadURL(runningServer.url)
+      await dialog.showMessageBox(mainWindow, {
+        type: 'info',
+        title: 'Pemulihan Berhasil',
+        message: 'Data keuangan dan foto struk berhasil dipulihkan.',
+        buttons: ['OK'],
+      })
+    }
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error)
+    dialog.showErrorBox(
+      'Gagal Memulihkan Data',
+      `Terjadi kesalahan saat memulihkan data.\n\n${msg}\n\nCadangan sebelum pemulihan tersimpan di:\n${path.join(userDataDir, 'backups')}`
+    )
+    // Attempt to restart server so the user isn't left stranded
+    if (!runningServer) {
+      try {
+        runningServer = await startStandaloneServer({
+          userDataDir,
+          logsDir,
+          isPackaged: app.isPackaged,
+          appPath: app.getAppPath(),
+          resourcesPath: process.resourcesPath,
+          desktopToken,
+        })
+        await installDesktopSessionCookie(runningServer.url)
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          await mainWindow.loadURL(runningServer.url)
+        }
+      } catch {
+        app.quit()
+      }
+    }
+  } finally {
+    isRestoring = false
+  }
+}
+
 function setupAppMenu(userDataDir: string, logsDir: string): void {
   const viewSubmenu: MenuItemConstructorOptions[] = [
     { label: 'Muat Ulang', role: 'reload' },
@@ -118,29 +309,13 @@ function setupAppMenu(userDataDir: string, logsDir: string): void {
         {
           label: 'Cadangkan Data...',
           click: () => {
-            if (!mainWindow) return
-            void dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'Cadangkan Data',
-              message: 'Fitur cadangan otomatis .zip akan hadir di pembaruan Fase 3.',
-              detail: `Untuk saat ini Anda dapat menyalin langsung folder data lokal di:\n${userDataDir}`,
-              buttons: ['Buka Folder Data', 'Tutup'],
-              defaultId: 1,
-            }).then((res) => {
-              if (res.response === 0) void shell.openPath(userDataDir)
-            })
+            void handleManualBackup(userDataDir)
           },
         },
         {
-          label: 'Pulihkan Data...',
+          label: 'Pulihkan Data / Impor Web...',
           click: () => {
-            if (!mainWindow) return
-            void dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'Pulihkan Data',
-              message: 'Fitur pemulihan data dari arsip .zip akan hadir di pembaruan Fase 3.',
-              buttons: ['OK'],
-            })
+            void handleRestoreBackup(userDataDir, logsDir)
           },
         },
         { type: 'separator' },
@@ -148,6 +323,14 @@ function setupAppMenu(userDataDir: string, logsDir: string): void {
           label: 'Buka Folder Data',
           click: () => {
             void shell.openPath(userDataDir)
+          },
+        },
+        {
+          label: 'Buka Folder Cadangan',
+          click: () => {
+            const backupsDir = path.join(userDataDir, 'backups')
+            fs.mkdirSync(backupsDir, { recursive: true })
+            void shell.openPath(backupsDir)
           },
         },
         { type: 'separator' },
@@ -303,18 +486,35 @@ async function bootstrap(): Promise<void> {
       isPackaged: app.isPackaged,
       appPath: app.getAppPath(),
       resourcesPath: process.resourcesPath,
+      desktopToken,
     })
+
+    await installDesktopSessionCookie(runningServer.url)
 
     if (mainWindow && !mainWindow.isDestroyed()) {
       await mainWindow.loadURL(runningServer.url)
     }
 
-    // Non-blocking background update check 5 seconds after launch
+    // Non-blocking daily automatic backup 3 seconds after launch
+    setTimeout(() => {
+      if (runningServer && !isRestoring) {
+        void runDailyAutoBackup({
+          userDataDir,
+          serverUrl: runningServer.url,
+          desktopToken,
+          appVersion: app.getVersion(),
+        }).catch((err) => {
+          console.error('Daily auto-backup failed:', err)
+        })
+      }
+    }, 3000)
+
+    // Non-blocking background update check 6 seconds after launch
     setTimeout(() => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         void checkForUpdates({ manual: false, parentWindow: mainWindow })
       }
-    }, 5000)
+    }, 6000)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     dialog.showErrorBox(
