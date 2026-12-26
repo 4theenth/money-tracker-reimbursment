@@ -266,4 +266,14 @@ describe('database migrations and core domain logic', () => {
       expect(t.balance).toBe(expected)
     }
   })
+
+  it('supports consistent SQLite snapshot creation via VACUUM INTO', async () => {
+    const snapshotPath = path.join(tempRoot, 'vacuum-snapshot.db')
+    await prisma.$executeRawUnsafe('VACUUM INTO ?', snapshotPath)
+
+    expect(fs.existsSync(snapshotPath)).toBe(true)
+    const buf = fs.readFileSync(snapshotPath)
+    expect(buf.subarray(0, 16).toString('ascii')).toBe('SQLite format 3\0')
+    expect(buf.length).toBeGreaterThan(4096)
+  })
 })

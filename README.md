@@ -1,376 +1,163 @@
 # Money Tracker & Reimbursement App
 
-Aplikasi web untuk tracking pengeluaran pribadi dan reimbursement kantor dengan fitur lengkap manajemen keuangan, tracking tabungan, dan export laporan profesional.
+Aplikasi **desktop Windows** dan **web lokal** untuk pencatatan keuangan pribadi, buku tabungan multi-rekening, perencanaan anggaran bulanan, dan manajemen reimbursement kantor lengkap dengan bukti struk serta export laporan Excel/PDF.
 
-## Tech Stack
+Seluruh data tersimpan **100% lokal di komputer masing-masing pengguna** menggunakan SQLite (tanpa server eksternal, tanpa akun cloud, dan tetap berjalan offline).
 
-- **Framework:** Next.js 16 (App Router)
-- **UI Library:** React 19
-- **Language:** TypeScript
-- **Database:** SQLite (via Prisma ORM)
-- **Styling:** Tailwind CSS
-- **UI Components:** Radix UI
-- **Image Processing:** Sharp (WebP optimization)
-- **Export:** ExcelJS, PDFKit
+---
 
-## Features
+## Untuk Pengguna (Aplikasi Desktop Windows)
 
-### 💰 Transaction Management
-- Dual tracking: pengeluaran pribadi dan reimbursement kantor
-- Upload dan preview foto struk (WebP optimization, local storage)
-- Kategori custom untuk organisasi transaksi
-- Filter dan search transaksi
+### 1. Cara Download & Install
 
-### 🏦 Savings Tracker (Buku Tabungan)
-- Tracking multiple tabungan (dompet, celengan, bank, dll)
-- History deposit dan withdrawal
-- Breakdown saldo per lokasi tabungan
+Pilih salah satu cara berikut:
 
-### 🏢 Company Profile Management
-- Multiple company profiles dengan logo
-- Custom header untuk laporan export
-- Default company selection
-- Logo optimization (WebP, max 500px)
+#### Opsi A — Unduh Langsung (Rekomendasi)
+1. Buka halaman rilis terbaru: **[Releases Latest](https://github.com/4theenth/money-tracker-reimbursment/releases/latest)**
+2. Unduh file **`Money-Tracker-Setup-<versi>.exe`**
+3. Jalankan installer dan ikuti panduan pemasangan hingga selesai.
 
-### 📊 Export & Reporting
-- Export Excel dengan embedded images
-- Export PDF dengan inline images dan company branding
-- Monthly reimbursement reports
-- Status tracking (paid/unpaid)
-- Pre-export confirmation modal
+#### Opsi B — Command 1 Baris di PowerShell
+Buka **PowerShell** lalu jalankan:
 
-### 🎨 UI/UX Features
-- Responsive design
-- Dark navy-blue theme
-- Blur backdrop effects untuk modals
-- Custom toast notifications
-- Click-outside-to-close modals
-- ESC key support
-- Body scroll lock saat modal open
+```powershell
+irm https://raw.githubusercontent.com/4theenth/money-tracker-reimbursment/main/scripts/install.ps1 | iex
+```
 
-## Prerequisites
+Skrip ini otomatis mengunduh rilis terbaru dari GitHub Releases, memverifikasi checksum `SHA256SUMS.txt`, lalu menjalankan installer.
 
-- **Node.js:** 16.x atau lebih tinggi
-- **npm** atau **yarn**
-- **Git**
+#### Opsi C — GitHub CLI (`gh`)
+```powershell
+gh release download --repo 4theenth/money-tracker-reimbursment --pattern "Money-Tracker-Setup-*.exe"
+```
 
-## Installation
+> **Catatan Windows SmartScreen:**  
+> Karena installer ini belum ditandatangani dengan sertifikat *code signing* berbayar, Windows dapat menampilkan peringatan *"Windows protected your PC"* pada instalasi pertama. Klik **More info → Run anyway** untuk melanjutkan. Anda juga dapat memverifikasi integritas file terhadap `SHA256SUMS.txt` di halaman GitHub Releases.
 
-### 1. Clone Repository
+### 2. Pembaruan (Update) Tanpa Kehilangan Data
+
+- Aplikasi otomatis mengecek rilis baru dari GitHub saat online (atau cek manual melalui menu **Bantuan → Cek Pembaruan...**).
+- Database lokal dan foto struk disimpan terpisah di **`%APPDATA%\Money Tracker`**, bukan di folder instalasi program.
+- Saat memasang installer versi lebih baru di atas versi lama:
+  - Program tergantikan secara otomatis;
+  - Data transaksi, kategori, anggaran, profil perusahaan, dan foto struk **tetap aman tidak terhapus**;
+  - Struktur database diperbarui otomatis oleh sistem migrasi bawaan (disertai cadangan otomatis pra-migrasi di `%APPDATA%\Money Tracker\backups\`).
+
+### 3. Cadangkan, Pulihkan, & Impor Data dari Versi Web
+
+- **Cadangkan Data:** Buka menu **Berkas → Cadangkan Data...** untuk menyimpan file `.zip` berisi snapshot konsisten database SQLite (`VACUUM INTO`) dan seluruh foto struk/logo.
+- **Cadangan Otomatis Harian:** Aplikasi otomatis membuat maksimal 1 cadangan harian di `%APPDATA%\Money Tracker\backups\` (menyimpan 7 cadangan harian terakhir).
+- **Pulihkan Data:** Buka menu **Berkas → Pulihkan Data / Impor Web...** lalu pilih file `.zip` cadangan. Sebelum menimpa, aplikasi otomatis membuat cadangan pengaman (`pre-restore-*.zip`) dari data saat ini.
+- **Impor dari Versi Web Lama:** Buat satu file `.zip` yang berisi `prisma/dev.db` dan folder `public/uploads/` dari proyek web lama, lalu impor melalui **Berkas → Pulihkan Data / Impor Web...**.
+
+---
+
+## Fitur Utama
+
+- **Dashboard & Arus Kas:** Total kekayaan, saldo tunai vs tabungan per rekening, grafik arus kas 6 bulan terakhir, ringkasan klaim tertunda, dan progres anggaran bulan berjalan.
+- **Manajemen Transaksi:** Pemasukan, pengeluaran, transfer tabungan, sumber dana multi-rekening, *Quick Add*, pencarian & filter rentang tanggal.
+- **Buku Tabungan & Multi-Rekening:** Breakdown saldo per rekening (Tunai/Dompet, Bank BCA, Bank BRI, atau rekening custom), mutasi berjalan, cetak tema terang, serta export Excel & PDF.
+- **Perencanaan Anggaran Bulanan:** Target pendapatan & alokasi per kategori, indikator status (`OK` / `ALERT` / `OVER`), salin target dari bulan sebelumnya.
+- **Reimbursement Kantor:** Keterkaitan otomatis dengan transaksi pengeluaran dan pemasukan penggantian saat ditandai dibayar, upload foto struk (otomatis dioptimasi JPEG), profil banyak perusahaan + logo (PNG), serta export laporan Excel & PDF dengan gambar struk inline.
+- **Kategori & Emoji Manager:** Kategori custom dengan proteksi kategori sistem inti (`Tabungan`, `Penarikan Tabungan`, `Reimbursement Kantor`, `Reimbursement Diterima`) dan kustomisasi daftar emoji tersimpan di database.
+- **Tema Terang / Gelap / Ikuti Sistem:** Mendukung mode cetak terang otomatis.
+
+---
+
+## Untuk Developer (Mode Web & Build Desktop)
+
+### Tech Stack
+- **Framework:** Next.js 16 (App Router, `output: "standalone"`), React 19, TypeScript 5
+- **Database:** SQLite via Prisma 5.22 (`lib/db-migrate.ts` untuk auto-migrasi startup)
+- **Desktop:** Electron 39 + `electron-builder` (NSIS Windows)
+- **Styling & UI:** Tailwind CSS v4, Radix UI, Lucide Icons, Recharts
+- **Export & Media:** ExcelJS, PDFKit, Sharp
+- **Testing:** Vitest
+
+### Prasyarat
+- **Node.js:** 20.x atau lebih tinggi
+- **npm** dan **Git**
+
+### Setup & Menjalankan Mode Web Lokal
 
 ```bash
 git clone https://github.com/4theenth/money-tracker-reimbursment.git
 cd money-tracker-reimbursment
-```
-
-### 2. Install Dependencies
-
-```bash
 npm install
-```
-
-### 3. Setup Database
-
-Generate Prisma Client:
-
-```bash
 npx prisma generate
+npm run dev
 ```
 
-Saat server dijalankan (`npm run dev` atau `npm start`), runner migrasi otomatis di `lib/db-migrate.ts` akan membaca file SQL di `prisma/migrations/`, membuat tabel (serta mengisi kategori dan pengaturan bawaan jika database masih kosong), dan mencatat riwayat migrasi di tabel `_app_migrations`.
+Buka **http://localhost:3000**. Saat server pertama kali dijalankan, `lib/db-migrate.ts` otomatis menerapkan migrasi di `prisma/migrations/` dan mengisi kategori bawaan jika database kosong. Untuk mematikan auto-migrasi saat pengembangan lokal, atur `APP_AUTO_MIGRATE=0`.
 
-Untuk mematikan migrasi otomatis saat pengembangan lokal, atur environment variable `APP_AUTO_MIGRATE=0`.
+### Alur Perubahan Skema Database (Wajib Migrasi SQL)
 
-### 4. Perubahan Skema Database (Migrasi Baru)
-
-Setiap ada perubahan pada `prisma/schema.prisma`, **jangan gunakan `prisma db push`** agar perubahan skema tetap tercatat bagi aplikasi desktop maupun web. Gunakan perintah berikut untuk membuat file SQL migrasi baru:
+Setiap ada perubahan pada `prisma/schema.prisma`, **jangan gunakan `prisma db push`** agar seluruh pengguna desktop mendapatkan pembaruan skema yang aman saat update:
 
 ```bash
 npx prisma migrate dev --create-only --name nama_perubahan
 ```
 
-Periksa file `migration.sql` yang dihasilkan di `prisma/migrations/<timestamp>_nama_perubahan/migration.sql`, lalu jalankan ulang server aplikasi (dan `npx prisma generate`) agar migrasi diterapkan secara otomatis oleh `lib/db-migrate.ts`.
+Periksa `prisma/migrations/<timestamp>_nama_perubahan/migration.sql` yang dihasilkan (pastikan tidak menghapus tabel internal `_app_migrations`), jalankan `npx prisma generate`, lalu jalankan ulang server aplikasi agar migrasi diterapkan otomatis.
 
-### 5. Setup Environment (Optional)
-
-Buat file `.env` jika diperlukan konfigurasi custom:
-
-```env
-DATABASE_URL="file:./dev.db"
-```
-
-### 6. Seed Initial Data (Optional)
-
-Untuk menambahkan data contoh:
+### Pengujian, Lint, & Build
 
 ```bash
-npx prisma db seed
+# Unit test (Vitest)
+npm test
+
+# Lint & Typecheck
+npm run lint
+npx tsc --noEmit
+
+# Build produksi web (hemat memori dengan 1 worker)
+$env:CIRCLE_NODE_TOTAL='2'; npm run build
 ```
 
-## Running the Application
+### Build Aplikasi Desktop Windows Lokal
 
-### Development Mode
+```powershell
+# Menjalankan Electron secara lokal terhadap build standalone
+$env:CIRCLE_NODE_TOTAL='2'; npm run build
+npm run prepare-standalone
+npm run desktop:dev
 
-```bash
-npm run dev
+# Membangun installer Windows NSIS (.exe) ke folder release/
+$env:CIRCLE_NODE_TOTAL='2'; npm run desktop:build
 ```
 
-Aplikasi akan berjalan di: **http://localhost:3000**
+### Cara Merilis Versi Baru ke GitHub Releases
 
-### Production Build
-
-```bash
-npm run build
-npm start
-```
-
-## Project Structure
-
-```
-money-tracker-web/
-├── app/                      # Next.js App Router
-│   ├── api/                  # API Routes
-│   │   ├── categories/       # Category management
-│   │   ├── transactions/     # Transaction CRUD
-│   │   ├── reimbursements/   # Reimbursement specific
-│   │   ├── savings/          # Savings tracker
-│   │   ├── companies/        # Company profiles
-│   │   └── export/           # Excel & PDF export
-│   ├── kategori/             # Category management page
-│   ├── transaksi/            # Transaction page
-│   ├── reimbursement/        # Reimbursement page
-│   ├── tabungan/             # Savings tracker page
-│   └── layout.tsx            # Root layout
-├── components/               # React components
-│   ├── ui/                   # Reusable UI components
-│   ├── QuickAddTransaction.tsx
-│   ├── ImageUpload.tsx
-│   ├── ReimbursementFormFields.tsx
-│   └── ...
-├── contexts/                 # React contexts
-│   └── NotificationContext.tsx
-├── lib/                      # Utilities
-│   ├── prisma.ts             # Prisma client
-│   └── utils.ts              # Helper functions
-├── prisma/                   # Database
-│   ├── schema.prisma         # Database schema
-│   ├── migrations/           # Migration history
-│   └── dev.db                # SQLite database
-└── public/                   # Static assets
-    └── uploads/              # User uploads
-        ├── receipts/         # Receipt images
-        └── company-logos/    # Company logos
-```
-
-## Usage Guide
-
-### 1. Setup Company Profile
-
-Pertama kali menggunakan aplikasi:
-
-1. Buka halaman **Reimbursement**
-2. Klik tombol **"🏢 Kelola Perusahaan"**
-3. Tambah perusahaan baru dengan nama dan logo
-4. Set sebagai default company
-
-### 2. Manage Categories
-
-Customize kategori pengeluaran:
-
-1. Buka halaman **Kategori**
-2. Tambah kategori baru (contoh: ATK, Transport, Makan, dll)
-3. Pilih warna dan ikon untuk setiap kategori
-
-### 3. Add Transactions
-
-Untuk reimbursement kantor:
-
-1. Buka halaman **Reimbursement**
-2. Klik **"➕ Tambah Transaksi"**
-3. Isi detail transaksi
-4. Upload foto struk (optional)
-5. Simpan
-
-Untuk pengeluaran pribadi:
-
-1. Buka halaman **Transaksi**
-2. Gunakan Quick Add atau form detail
-3. Pilih kategori dan sumber dana
-
-### 4. Export Monthly Report
-
-Untuk klaim reimbursement:
-
-1. Buka halaman **Reimbursement**
-2. Pilih bulan yang ingin di-export
-3. Pilih company profile (dropdown)
-4. Klik **"📥 Export"**
-5. Pilih format: **Excel** atau **PDF**
-
-Report akan include:
-- Company logo dan header
-- Ringkasan total per kategori
-- Detail transaksi dengan foto struk inline
-- Section untuk approval signatures
-
-### 5. Manage Savings
-
-Track multiple tabungan:
-
-1. Buka halaman **Tabungan**
-2. Lihat breakdown saldo per lokasi
-3. Add deposit atau withdrawal
-4. Lihat history di **Buku Tabungan**
-
-## Database Schema
-
-### Main Models
-
-- **Transaction:** Semua transaksi (pribadi + reimbursement)
-- **Category:** Kategori custom
-- **ReimbursementCategory:** Kategori khusus reimbursement
-- **CompanyProfile:** Profile perusahaan untuk export
-- **SavingsLocation:** Lokasi penyimpanan tabungan
-- **SavingsTransaction:** History tabungan
-
-Lihat detail schema di: `prisma/schema.prisma`
-
-## Database Tools
-
-### Prisma Studio (GUI)
-
-Untuk explore dan edit data via GUI:
-
-```bash
-npx prisma studio
-```
-
-Buka: **http://localhost:5555**
-
-### Manual SQL Access
-
-```bash
-sqlite3 prisma/dev.db
-```
-
-```sql
--- List tables
-.tables
-
--- Query transactions
-SELECT * FROM transactions ORDER BY date DESC LIMIT 10;
-
--- Query categories
-SELECT * FROM categories;
-```
-
-## Configuration
-
-### Upload Limits
-
-Edit di `app/api/upload/receipt/route.ts`:
-
-- Max file size: **10MB**
-- Supported formats: PNG, JPG, WebP
-- Auto-optimization: WebP, 1200px max, quality 85%
-
-### Image Storage
-
-Images disimpan di:
-- Receipts: `public/uploads/receipts/`
-- Company logos: `public/uploads/company-logos/`
-
-### Database Migration
-
-Untuk migrate ke MySQL/PostgreSQL:
-
-1. Update `prisma/schema.prisma`:
-   ```prisma
-   datasource db {
-     provider = "postgresql"  // atau "mysql"
-     url      = env("DATABASE_URL")
-   }
-   ```
-
-2. Update `.env`:
-   ```
-   DATABASE_URL="postgresql://user:pass@localhost:5432/dbname"
-   ```
-
-3. Run migration:
+1. Naikkan nomor versi di `package.json` (misalnya `0.1.0` → `1.0.0`) lalu merge ke `main`.
+2. Buat dan push tag versi:
    ```bash
-   npx prisma migrate dev
+   git checkout main && git pull
+   git tag v1.0.0
+   git push origin v1.0.0
    ```
-
-## Troubleshooting
-
-### Port 3000 already in use
-
-```bash
-# Windows (PowerShell)
-Get-Process node | Stop-Process -Force
-
-# Linux/Mac
-lsof -ti:3000 | xargs kill -9
-```
-
-### Prisma Client not found
-
-```bash
-npx prisma generate
-```
-
-### Database locked error
-
-Close Prisma Studio atau aplikasi lain yang sedang mengakses database.
-
-### Images not showing
-
-Check folder permissions:
-```bash
-# Create upload folders if missing
-mkdir -p public/uploads/receipts
-mkdir -p public/uploads/company-logos
-```
-
-## Development Notes
-
-### Code Style
-
-- TypeScript strict mode enabled
-- ESLint + Prettier configured
-- Conventional commit messages
-
-### Component Patterns
-
-- Server Components by default
-- Client Components: use `'use client'` directive
-- Shared state via React Context
-- Toast notifications: `NotificationContext`
-
-### API Conventions
-
-- RESTful routes
-- JSON request/response
-- Error handling with try-catch
-- HTTP status codes: 200, 201, 400, 404, 500
-
-## Contributing
-
-1. Fork repository
-2. Create feature branch: `git checkout -b feature/AmazingFeature`
-3. Commit changes: `git commit -m 'Add some AmazingFeature'`
-4. Push to branch: `git push origin feature/AmazingFeature`
-5. Open Pull Request
-
-## License
-
-Private project - All rights reserved
-
-## Contact
-
-For questions or support, contact repository owner.
+3. Workflow `.github/workflows/release.yml` akan otomatis menjalankan pengujian, mem-build `Money-Tracker-Setup-1.0.0.exe`, membuat `SHA256SUMS.txt`, dan menerbitkannya ke **GitHub Releases**.
 
 ---
 
-**Happy tracking! 💰📊**
+## Struktur Proyek
+
+```
+money-tracker-web/
+├── app/                      # Next.js App Router (halaman & API routes)
+├── components/               # Komponen React & UI reusable
+├── contexts/                 # React Context (notifikasi & konfirmasi)
+├── desktop/                  # Pembungkus desktop Electron (main, server, backup, zip, updater)
+├── lib/                      # Logika domain (accounts, passbook, budget, reimbursements, db-migrate, paths)
+├── prisma/                   # Skema Prisma & riwayat migrasi SQL
+├── scripts/                  # prepare-standalone.mjs, electron-after-pack.cjs, install.ps1
+├── tests/                    # Unit & integration tests (Vitest)
+├── proxy.ts                  # Pengamanan token sesi lokal khusus mode desktop
+├── electron-builder.yml      # Konfigurasi paket NSIS Windows
+└── .github/workflows/        # ci.yml (PR check) & release.yml (build & rilis Windows)
+```
+
+---
+
+## License
+
+Private / Personal Project — I Gede Dhananjaya
