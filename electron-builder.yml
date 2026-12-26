@@ -1,0 +1,32 @@
+appId: com.dhananjaya.moneytracker
+productName: Money Tracker
+copyright: Copyright © 2026 I Gede Dhananjaya
+npmRebuild: false
+afterPack: scripts/electron-after-pack.cjs
+
+directories:
+  output: release
+
+files:
+  - dist-desktop/**/*
+  - desktop/assets/**/*
+  - package.json
+  - "!node_modules/**/*"
+  - "!**/*.map"
+
+win:
+  target:
+    - nsis
+  icon: desktop/assets/icon.ico
+  artifactName: Money-Tracker-Setup-${version}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Money Tracker
+  deleteAppDataOnUninstall: false
+  installerIcon: desktop/assets/icon.ico
+  uninstallerIcon: desktop/assets/icon.ico
