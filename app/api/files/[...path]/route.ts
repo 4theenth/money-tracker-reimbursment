@@ -9,7 +9,6 @@ const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
 }
 
 interface RouteContext {
@@ -63,6 +62,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
       headers: {
         'Content-Type': contentType,
         'Cache-Control': 'private, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
       },
     })
   } catch (error) {

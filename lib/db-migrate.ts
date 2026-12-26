@@ -1,6 +1,7 @@
 import * as fs from 'fs'
 import * as path from 'path'
 import { prisma } from '@/lib/prisma'
+import { getDataDir } from '@/lib/paths'
 
 const DEFAULT_CATEGORIES = [
   // Income Categories
@@ -39,11 +40,13 @@ const DEFAULT_REIMBURSEMENT_CATEGORIES = [
 ]
 
 const DEFAULT_APP_SETTINGS = [
-  { key: 'company_name', value: 'Your Company Name' },
+  { key: 'company_name', value: 'Perusahaan Saya' },
   { key: 'currency', value: 'IDR' },
   { key: 'date_format', value: 'DD/MM/YYYY' },
   { key: 'theme', value: 'light' },
 ]
+
+const MAX_PRE_MIGRATION_BACKUPS = 5
 
 let migrationPromise: Promise<void> | null = null
 
@@ -63,25 +66,83 @@ export function splitSqlStatements(sql: string): string[] {
 }
 
 /**
- * Ensures the parent directory of the SQLite file exists when DATABASE_URL is a file: URL.
+ * Resolves the filesystem path of the SQLite database from DATABASE_URL,
+ * or returns null for non-file URLs.
  */
-function ensureSqliteDirectoryExists() {
-  const dbUrl = process.env.DATABASE_URL
-  if (!dbUrl || !dbUrl.startsWith('file:')) return
+export function resolveSqliteFilePath(dbUrl = process.env.DATABASE_URL): string | null {
+  if (!dbUrl || !dbUrl.startsWith('file:')) return null
 
   const rawPath = dbUrl.slice('file:'.length).split('?')[0]
-  if (!rawPath) return
+  if (!rawPath || rawPath === ':memory:') return null
 
   const isAbsolute =
     path.isAbsolute(rawPath) || /^[a-zA-Z]:[\\/]/.test(rawPath)
-  const resolvedPath = isAbsolute
+  return isAbsolute
     ? rawPath
     : path.resolve(process.cwd(), 'prisma', rawPath)
+}
+
+/**
+ * Ensures the parent directory of the SQLite file exists when DATABASE_URL is a file: URL.
+ */
+function ensureSqliteDirectoryExists() {
+  const resolvedPath = resolveSqliteFilePath()
+  if (!resolvedPath) return
 
   const dir = path.dirname(resolvedPath)
   if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
     fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true })
   }
+}
+
+/**
+ * Copies the existing SQLite database into a backups folder before applying new migrations.
+ * Retains up to MAX_PRE_MIGRATION_BACKUPS pre-migration snapshots.
+ */
+export function createPreMigrationBackup(dbPath?: string | null): string | null {
+  const sourcePath = dbPath ?? resolveSqliteFilePath()
+  if (!sourcePath || !fs.existsSync(/*turbopackIgnore: true*/ sourcePath)) {
+    return null
+  }
+
+  const dataDir = getDataDir()
+  const backupsDir = dataDir
+    ? path.join(dataDir, 'backups')
+    : path.join(path.dirname(sourcePath), 'backups')
+
+  if (!fs.existsSync(/*turbopackIgnore: true*/ backupsDir)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ backupsDir, { recursive: true })
+  }
+
+  const now = new Date()
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+    '-',
+    String(now.getHours()).padStart(2, '0'),
+    String(now.getMinutes()).padStart(2, '0'),
+    String(now.getSeconds()).padStart(2, '0'),
+  ].join('')
+
+  const backupPath = path.join(backupsDir, `pre-migration-${stamp}.db`)
+  fs.copyFileSync(/*turbopackIgnore: true*/ sourcePath, /*turbopackIgnore: true*/ backupPath)
+
+  // Prune older pre-migration backups beyond retention limit
+  const existingBackups = fs
+    .readdirSync(/*turbopackIgnore: true*/ backupsDir)
+    .filter((name) => name.startsWith('pre-migration-') && name.endsWith('.db'))
+    .sort((a, b) => b.localeCompare(a))
+
+  for (const oldName of existingBackups.slice(MAX_PRE_MIGRATION_BACKUPS)) {
+    try {
+      fs.rmSync(/*turbopackIgnore: true*/ path.join(backupsDir, oldName), { force: true })
+    } catch {
+      // Non-fatal cleanup error
+    }
+  }
+
+  return backupPath
 }
 
 /**
@@ -131,10 +192,10 @@ async function seedInitialDataIfEmpty() {
   })
 }
 
-async function executeMigrations(): Promise<void> {
+export async function executeMigrations(options?: { migrationsDir?: string }): Promise<void> {
   ensureSqliteDirectoryExists()
 
-  const migrationsDir = getMigrationsDir()
+  const migrationsDir = options?.migrationsDir ?? getMigrationsDir()
   if (!migrationsDir) {
     console.warn('[db-migrate] Migrations directory not found, skipping auto-migration.')
     return
@@ -169,6 +230,20 @@ async function executeMigrations(): Promise<void> {
     `SELECT "name" FROM "_app_migrations" ORDER BY "name" ASC`
   )
   const appliedSet = new Set(appliedRows.map((row) => row.name))
+
+  // Check whether any pending migration will actually execute SQL against an existing database
+  const hasPendingSqlMigration = entries.some((migrationName) => {
+    if (appliedSet.has(migrationName)) return false
+    const isBaselineMarkOnly =
+      appliedSet.size === 0 &&
+      hasExistingSchema &&
+      migrationName.endsWith('_baseline')
+    return !isBaselineMarkOnly
+  })
+
+  if (hasExistingSchema && hasPendingSqlMigration) {
+    createPreMigrationBackup()
+  }
 
   for (const migrationName of entries) {
     if (appliedSet.has(migrationName)) {

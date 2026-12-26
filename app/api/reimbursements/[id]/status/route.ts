@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { setReimbursementStatus } from '@/lib/reimbursements'
+import { parsePositiveIntId } from '@/lib/utils'
 
 // PATCH /api/reimbursements/:id/status - Update status reimbursement
 export async function PATCH(
@@ -8,7 +9,10 @@ export async function PATCH(
 ) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid reimbursement ID' }, { status: 400 })
+    }
     const body = await request.json()
     const { status } = body
 

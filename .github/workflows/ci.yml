@@ -30,8 +30,11 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
-      - name: Prepare database for build
-        run: npx prisma db push --skip-generate
+      - name: Apply baseline migrations
+        run: npx prisma migrate deploy
+
+      - name: Run unit tests
+        run: npm test
 
       - name: Run ESLint
         run: npm run lint

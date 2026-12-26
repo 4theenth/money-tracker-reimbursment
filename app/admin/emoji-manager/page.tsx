@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useNotification } from '@/contexts/NotificationContext'
+import { defaultEmojiOptions } from '@/lib/config/emojis'
 
 export default function EmojiManagerPage() {
   const { showSuccess, showError, confirm } = useNotification()
@@ -62,7 +63,7 @@ export default function EmojiManagerPage() {
       setEmojis([...emojis, emoji])
       setNewEmoji('')
       setHasUnsavedChanges(true)
-      showSuccess('Emoji ditambahkan! Klik "Save Changes" untuk menyimpan ke file.')
+      showSuccess('Emoji ditambahkan! Klik "Save Changes" untuk menyimpan perubahan.')
     } else {
       // Bulk import
       const newEmojis = matches.filter(e => !emojis.includes(e))
@@ -75,7 +76,7 @@ export default function EmojiManagerPage() {
       setEmojis([...emojis, ...newEmojis])
       setNewEmoji('')
       setHasUnsavedChanges(true)
-      showSuccess(`${newEmojis.length} emoji ditambahkan! Klik "Save Changes" untuk menyimpan ke file.`)
+      showSuccess(`${newEmojis.length} emoji ditambahkan! Klik "Save Changes" untuk menyimpan perubahan.`)
     }
   }
 
@@ -89,7 +90,7 @@ export default function EmojiManagerPage() {
       onConfirm: () => {
         setEmojis(emojis.filter(e => e !== emoji))
         setHasUnsavedChanges(true)
-        showSuccess('Emoji dihapus! Klik "Save Changes" untuk menyimpan ke file.')
+        showSuccess('Emoji dihapus! Klik "Save Changes" untuk menyimpan perubahan.')
       }
     })
   }
@@ -131,13 +132,32 @@ export default function EmojiManagerPage() {
   const handleReset = () => {
     confirm({
       title: 'Reset ke Default',
-      message: 'Yakin ingin reset emoji picker ke default? Semua perubahan akan hilang.',
+      message: 'Yakin ingin reset emoji picker ke daftar bawaan? Semua perubahan custom akan dikembalikan ke default.',
       confirmLabel: 'Reset',
       cancelLabel: 'Batal',
       confirmVariant: 'danger',
-      onConfirm: () => {
-        fetchEmojis()
-        showSuccess('Emoji picker direset ke default')
+      onConfirm: async () => {
+        try {
+          setSaving(true)
+          const res = await fetch('/api/admin/emojis', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ emojis: defaultEmojiOptions }),
+          })
+          const data = await res.json()
+          if (res.ok) {
+            setEmojis(data.emojis || defaultEmojiOptions)
+            setHasUnsavedChanges(false)
+            showSuccess('Emoji picker berhasil direset ke default')
+          } else {
+            showError(data.error || 'Gagal mereset emoji')
+          }
+        } catch (error) {
+          console.error('Error resetting emojis:', error)
+          showError('Gagal mereset emoji')
+        } finally {
+          setSaving(false)
+        }
       }
     })
   }
@@ -258,7 +278,7 @@ export default function EmojiManagerPage() {
               </div>
               <p className={`text-sm mt-3 ${hasUnsavedChanges ? 'text-status-warning font-semibold' : 'text-status-warning'}`}>
                 {hasUnsavedChanges 
-                  ? '⚠️ Ada perubahan yang belum disimpan! Klik "Save Changes" untuk menyimpan ke file.'
+                  ? '⚠️ Ada perubahan yang belum disimpan! Klik "Save Changes" untuk menyimpan perubahan.'
                   : '⚠️ Perubahan akan mempengaruhi emoji picker di halaman kategori'
                 }
               </p>

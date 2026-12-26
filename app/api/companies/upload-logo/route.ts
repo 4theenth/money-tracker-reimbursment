@@ -25,6 +25,14 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Validate file size (max 10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: 'File size must be less than 10MB' },
+        { status: 400 }
+      )
+    }
+
     // Create upload directory if not exists
     const uploadDir = path.join(getUploadsDir(), 'company-logos')
     if (!fs.existsSync(uploadDir)) {

@@ -272,11 +272,3 @@ export default function ExportModal({ isOpen, onClose, onExport, onManageCompani
     </Modal>
   )
 }
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
-    minimumFractionDigits: 0
-  }).format(amount)
-}

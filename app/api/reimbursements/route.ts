@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { recalculateBalances } from '@/lib/reimbursements'
+import { parseLocalDateBoundary, parsePositiveIntId } from '@/lib/utils'
 
 // GET /api/reimbursements - Get all reimbursements with filters
 export async function GET(request: NextRequest) {
@@ -9,52 +11,50 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status')
     const startDate = searchParams.get('startDate')
     const endDate = searchParams.get('endDate')
-    
+
     // Legacy support: month & year (deprecated, fallback only)
     const month = searchParams.get('month')
     const year = searchParams.get('year')
 
-    const where: any = {}
+    const where: Prisma.ReimbursementWhereInput = {}
 
     if (status) {
       where.status = status
     }
 
-    // Filter by date range (NEW: preferred method)
     if (startDate || endDate) {
-      const dateFilter: any = {}
-      
+      const dateFilter: Prisma.DateTimeFilter = {}
+
       if (startDate) {
-        dateFilter.gte = new Date(startDate)
+        const parsedStart = parseLocalDateBoundary(startDate, 'start')
+        if (!parsedStart) {
+          return NextResponse.json({ error: 'Invalid startDate' }, { status: 400 })
+        }
+        dateFilter.gte = parsedStart
       }
-      
+
       if (endDate) {
-        // Include the entire end date (23:59:59)
-        const endDateObj = new Date(endDate)
-        endDateObj.setHours(23, 59, 59, 999)
-        dateFilter.lte = endDateObj
+        const parsedEnd = parseLocalDateBoundary(endDate, 'end')
+        if (!parsedEnd) {
+          return NextResponse.json({ error: 'Invalid endDate' }, { status: 400 })
+        }
+        dateFilter.lte = parsedEnd
       }
 
       where.transaction = {
-        date: dateFilter
+        date: dateFilter,
       }
-    }
-    // Legacy fallback: Filter by month/year
-    else if (month || year) {
-      const dateFilter: any = {}
-      
+    } else if (month || year) {
+      const dateFilter: Prisma.DateTimeFilter = {}
+
       if (year) {
-        const yearNum = parseInt(year)
-        dateFilter.gte = new Date(yearNum, month ? parseInt(month) - 1 : 0, 1)
-        dateFilter.lt = new Date(
-          yearNum,
-          month ? parseInt(month) : 12,
-          month ? 1 : 1
-        )
+        const yearNum = parseInt(year, 10)
+        dateFilter.gte = new Date(yearNum, month ? parseInt(month, 10) - 1 : 0, 1)
+        dateFilter.lt = new Date(yearNum, month ? parseInt(month, 10) : 12, 1)
       }
 
       where.transaction = {
-        date: dateFilter
+        date: dateFilter,
       }
     }
 
@@ -89,22 +89,56 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { date, officeCategoryId, description, amount, notes, receiptPhoto } = body
+    const {
+      date,
+      officeCategoryId,
+      description,
+      amount,
+      notes,
+      receiptPhoto,
+      savingsLocation,
+    } = body
 
-    // Validate required fields
-    if (!date || !officeCategoryId || !description || !amount) {
+    if (!date || !officeCategoryId || !description || typeof description !== 'string' || !description.trim() || amount === undefined || amount === null) {
       return NextResponse.json(
         { error: 'Missing required fields: date, officeCategoryId, description, amount' },
         { status: 400 }
       )
     }
 
-    // Find "Reimbursement Kantor" category
+    const parsedDate = new Date(date)
+    if (Number.isNaN(parsedDate.getTime())) {
+      return NextResponse.json({ error: 'Tanggal tidak valid' }, { status: 400 })
+    }
+
+    const parsedOfficeCatId = parsePositiveIntId(String(officeCategoryId))
+    if (!parsedOfficeCatId) {
+      return NextResponse.json({ error: 'Kategori kantor tidak valid' }, { status: 400 })
+    }
+
+    const parsedAmount = Number(amount)
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      return NextResponse.json(
+        { error: 'Jumlah harus berupa angka positif' },
+        { status: 400 }
+      )
+    }
+
+    const officeCategory = await prisma.reimbursementCategory.findUnique({
+      where: { id: parsedOfficeCatId },
+    })
+    if (!officeCategory) {
+      return NextResponse.json(
+        { error: 'Kategori kantor tidak ditemukan' },
+        { status: 404 }
+      )
+    }
+
     const reimbursementCategory = await prisma.category.findFirst({
       where: {
         name: 'Reimbursement Kantor',
-        type: 'expense'
-      }
+        type: 'expense',
+      },
     })
 
     if (!reimbursementCategory) {
@@ -114,37 +148,40 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Create transaction + reimbursement in a transaction
+    const resolvedLocation =
+      savingsLocation && typeof savingsLocation === 'string' && savingsLocation.trim()
+        ? savingsLocation.trim()
+        : 'Tunai / Dompet'
+
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Create transaction
       const transaction = await tx.transaction.create({
         data: {
-          date: new Date(date),
+          date: parsedDate,
           categoryId: reimbursementCategory.id,
-          description,
-          expense: parseFloat(amount),
+          description: description.trim(),
+          expense: parsedAmount,
           income: 0,
-          isSaving: false
-        }
+          isSaving: false,
+          savingsLocation: resolvedLocation,
+        },
       })
 
-      // 2. Create reimbursement linked to transaction
       const reimbursement = await tx.reimbursement.create({
         data: {
           transactionId: transaction.id,
-          officeCategoryId: parseInt(officeCategoryId),
+          officeCategoryId: parsedOfficeCatId,
           receiptPhoto: receiptPhoto || null,
           notes: notes || null,
-          status: 'pending'
+          status: 'pending',
         },
         include: {
           transaction: {
             include: {
-              category: true
-            }
+              category: true,
+            },
           },
-          officeCategory: true
-        }
+          officeCategory: true,
+        },
       })
 
       return reimbursement

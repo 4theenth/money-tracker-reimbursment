@@ -8,6 +8,7 @@
     "prepare-standalone": "node scripts/prepare-standalone.mjs",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "seed": "tsx prisma/seed.ts",
     "seed-savings": "tsx prisma/seed-savings.ts",
     "seed-budget": "tsx prisma/seed-budget.ts",
@@ -42,6 +43,7 @@
     "prisma": "^5.22.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

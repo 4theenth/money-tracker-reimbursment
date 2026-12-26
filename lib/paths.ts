@@ -1,3 +1,4 @@
+import * as fs from 'fs'
 import * as path from 'path'
 
 /**
@@ -83,5 +84,23 @@ export function resolveUploadPath(storedUrl: string): string {
   }
 
   return resolvedPath
+}
+
+/**
+ * Safely deletes a previously uploaded file referenced by its stored URL/path.
+ * Returns true if a file was deleted, false otherwise. Never throws on missing or invalid paths.
+ */
+export function deleteUploadFileIfExists(storedUrl: string | null | undefined): boolean {
+  if (!storedUrl) return false
+  try {
+    const filePath = resolveUploadPath(storedUrl)
+    if (fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
+      fs.unlinkSync(/*turbopackIgnore: true*/ filePath)
+      return true
+    }
+  } catch (error) {
+    console.error('Failed to delete upload file:', error)
+  }
+  return false
 }
 

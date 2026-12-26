@@ -79,6 +79,7 @@ export default function QuickAddTransaction({ onSuccess }: QuickAddProps) {
           amount: parseFloat(formData.amount),
           notes: formData.notes || null,
           receiptPhoto: formData.receiptPhoto || null,
+          savingsLocation: formData.savingsLocation || 'Tunai / Dompet',
         }
 
         const res = await fetch('/api/reimbursements', {

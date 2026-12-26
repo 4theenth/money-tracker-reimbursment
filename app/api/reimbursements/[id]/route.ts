@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { deleteReimbursement, setReimbursementStatus } from '@/lib/reimbursements'
+import { deleteUploadFileIfExists } from '@/lib/paths'
+import { parsePositiveIntId } from '@/lib/utils'
 
 type Params = {
   params: Promise<{
@@ -12,7 +15,10 @@ type Params = {
 export async function GET(request: NextRequest, context: Params) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid reimbursement ID' }, { status: 400 })
+    }
 
     const reimbursement = await prisma.reimbursement.findUnique({
       where: { id },
@@ -47,13 +53,28 @@ export async function GET(request: NextRequest, context: Params) {
 export async function PUT(request: NextRequest, context: Params) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid reimbursement ID' }, { status: 400 })
+    }
+
+    const existing = await prisma.reimbursement.findUnique({ where: { id } })
+    if (!existing) {
+      return NextResponse.json({ error: 'Reimbursement not found' }, { status: 404 })
+    }
+
     const body = await request.json()
     const { officeCategoryId, receiptPhoto, notes, status } = body
 
-    const data: any = {}
+    const data: Prisma.ReimbursementUpdateInput = {}
 
-    if (officeCategoryId !== undefined) data.officeCategoryId = officeCategoryId
+    if (officeCategoryId !== undefined) {
+      const parsedCatId = parsePositiveIntId(String(officeCategoryId))
+      if (!parsedCatId) {
+        return NextResponse.json({ error: 'Invalid officeCategoryId' }, { status: 400 })
+      }
+      data.officeCategory = { connect: { id: parsedCatId } }
+    }
     if (receiptPhoto !== undefined) data.receiptPhoto = receiptPhoto
     if (notes !== undefined) data.notes = notes
     if (status !== undefined) {
@@ -79,6 +100,14 @@ export async function PUT(request: NextRequest, context: Params) {
       },
     })
 
+    if (
+      receiptPhoto !== undefined &&
+      existing.receiptPhoto &&
+      existing.receiptPhoto !== receiptPhoto
+    ) {
+      deleteUploadFileIfExists(existing.receiptPhoto)
+    }
+
     return NextResponse.json(reimbursement)
   } catch (error) {
     console.error('Error updating reimbursement:', error)
@@ -93,7 +122,10 @@ export async function PUT(request: NextRequest, context: Params) {
 export async function DELETE(request: NextRequest, context: Params) {
   try {
     const params = await context.params
-    const id = parseInt(params.id)
+    const id = parsePositiveIntId(params.id)
+    if (!id) {
+      return NextResponse.json({ error: 'Invalid reimbursement ID' }, { status: 400 })
+    }
 
     await deleteReimbursement(id)
 

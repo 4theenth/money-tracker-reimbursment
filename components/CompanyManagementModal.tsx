@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react'
 import Modal from './Modal'
 import AddCompanyModal from './AddCompanyModal'
-import ConfirmDialog from './ConfirmDialog'
 import { useNotification } from '@/contexts/NotificationContext'
 
 interface CompanyProfile {
@@ -23,8 +22,7 @@ export default function CompanyManagementModal({ isOpen, onClose }: Props) {
   const [companies, setCompanies] = useState<CompanyProfile[]>([])
   const [loading, setLoading] = useState(true)
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [confirmDelete, setConfirmDelete] = useState<{ id: number; name: string } | null>(null)
-  const { showSuccess, showError } = useNotification()
+  const { showSuccess, showError, confirm } = useNotification()
 
   useEffect(() => {
     if (isOpen) {
@@ -68,31 +66,31 @@ export default function CompanyManagementModal({ isOpen, onClose }: Props) {
     }
   }
 
-  const handleDelete = async (companyId: number, companyName: string) => {
-    // Show confirmation dialog instead of browser confirm
-    setConfirmDelete({ id: companyId, name: companyName })
-  }
+  const handleDelete = (companyId: number, companyName: string) => {
+    confirm({
+      title: 'Konfirmasi Hapus',
+      message: `Hapus perusahaan "${companyName}"?`,
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      confirmVariant: 'danger',
+      onConfirm: async () => {
+        try {
+          const res = await fetch(`/api/companies/${companyId}`, {
+            method: 'DELETE'
+          })
 
-  const confirmDeleteAction = async () => {
-    if (!confirmDelete) return
-
-    try {
-      const res = await fetch(`/api/companies/${confirmDelete.id}`, {
-        method: 'DELETE'
-      })
-
-      if (res.ok) {
-        showSuccess('Perusahaan berhasil dihapus')
-        loadCompanies()
-      } else {
-        throw new Error('Gagal hapus perusahaan')
-      }
-    } catch (error) {
-      console.error('Error deleting company:', error)
-      showError('Gagal menghapus perusahaan')
-    } finally {
-      setConfirmDelete(null)
-    }
+          if (res.ok) {
+            showSuccess('Perusahaan berhasil dihapus')
+            loadCompanies()
+          } else {
+            throw new Error('Gagal hapus perusahaan')
+          }
+        } catch (error) {
+          console.error('Error deleting company:', error)
+          showError('Gagal menghapus perusahaan')
+        }
+      },
+    })
   }
 
   return (
@@ -124,7 +122,7 @@ export default function CompanyManagementModal({ isOpen, onClose }: Props) {
                   key={company.id}
                   className={`border rounded-lg p-4 ${
                     company.isDefault
-                      ? 'border-accent bg-status-info-light bg-status-info-light'
+                      ? 'border-accent bg-status-info-light'
                       : 'border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700'
                   }`}
                 >
@@ -188,17 +186,6 @@ export default function CompanyManagementModal({ isOpen, onClose }: Props) {
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSuccess={loadCompanies}
-      />
-
-      {/* Confirm Delete Dialog */}
-      <ConfirmDialog
-        isOpen={!!confirmDelete}
-        title="Konfirmasi Hapus"
-        message={`Hapus perusahaan "${confirmDelete?.name}"?`}
-        confirmText="Hapus"
-        cancelText="Batal"
-        onConfirm={confirmDeleteAction}
-        onCancel={() => setConfirmDelete(null)}
       />
     </>
   )
