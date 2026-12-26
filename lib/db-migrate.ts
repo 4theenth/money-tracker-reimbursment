@@ -79,8 +79,8 @@ function ensureSqliteDirectoryExists() {
     : path.resolve(process.cwd(), 'prisma', rawPath)
 
   const dir = path.dirname(resolvedPath)
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true })
+  if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true })
   }
 }
 
@@ -94,7 +94,7 @@ function getMigrationsDir(): string | null {
   ]
 
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ candidate)) {
       return candidate
     }
   }
@@ -141,11 +141,11 @@ async function executeMigrations(): Promise<void> {
   }
 
   const entries = fs
-    .readdirSync(migrationsDir, { withFileTypes: true })
+    .readdirSync(/*turbopackIgnore: true*/ migrationsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) =>
-      fs.existsSync(path.join(migrationsDir, name, 'migration.sql'))
+      fs.existsSync(/*turbopackIgnore: true*/ path.join(migrationsDir, name, 'migration.sql'))
     )
     .sort((a, b) => a.localeCompare(b))
 
@@ -190,7 +190,7 @@ async function executeMigrations(): Promise<void> {
     }
 
     const sqlPath = path.join(migrationsDir, migrationName, 'migration.sql')
-    const sqlContent = fs.readFileSync(sqlPath, 'utf-8')
+    const sqlContent = fs.readFileSync(/*turbopackIgnore: true*/ sqlPath, 'utf-8')
     const statements = splitSqlStatements(sqlContent)
 
     await prisma.$transaction(async (tx) => {

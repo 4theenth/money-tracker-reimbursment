@@ -102,6 +102,14 @@ if (!fs.existsSync(sharpDest)) {
   console.error('Error: sharp module not found in .next/standalone/node_modules/sharp')
   process.exit(1)
 }
+// 5. Remove any local .env files copied into standalone root
+for (const entry of fs.readdirSync(standaloneDir)) {
+  if (entry === '.env' || entry.startsWith('.env.')) {
+    fs.rmSync(path.join(standaloneDir, entry), { force: true })
+    console.log(`Removed ${entry} from .next/standalone`)
+  }
+}
+
 console.log('Verified sharp module in .next/standalone/node_modules/sharp')
 console.log('Standalone bundle is ready at .next/standalone')
 
