@@ -13,6 +13,15 @@ const RELEASES_PAGE_URL = `${GITHUB_REPO_URL}/releases/latest`
 export interface CheckUpdateOptions {
   manual: boolean
   parentWindow?: BrowserWindow | null
+  showUpToDateDialog?: boolean
+}
+
+export interface UpdateCheckResult {
+  status: 'update-available' | 'up-to-date' | 'no-release' | 'error'
+  currentVersion: string
+  latestVersion?: string
+  downloadUrl?: string
+  message: string
 }
 
 /**
@@ -22,7 +31,8 @@ export interface CheckUpdateOptions {
 export async function checkForUpdates({
   manual,
   parentWindow,
-}: CheckUpdateOptions): Promise<void> {
+  showUpToDateDialog = true,
+}: CheckUpdateOptions): Promise<UpdateCheckResult> {
   const currentVersion = app.getVersion()
 
   try {
@@ -35,14 +45,11 @@ export async function checkForUpdates({
     })
 
     if (response.status === 404) {
-      if (manual) {
-        await showInfo(
-          parentWindow,
-          'Belum Ada Rilis',
-          `Versi terpasang saat ini adalah v${currentVersion}. Belum ada rilis publik yang tersedia di GitHub.`
-        )
+      const message = `Versi terpasang saat ini v${currentVersion}. Belum ada rilis publik yang tersedia di GitHub.`
+      if (manual && showUpToDateDialog) {
+        await showInfo(parentWindow, 'Belum Ada Rilis', message)
       }
-      return
+      return { status: 'no-release', currentVersion, message }
     }
 
     if (!response.ok) {
@@ -53,14 +60,11 @@ export async function checkForUpdates({
     const latest = parseLatestReleasePayload(payload, RELEASES_PAGE_URL)
 
     if (!latest) {
-      if (manual) {
-        await showInfo(
-          parentWindow,
-          'Cek Pembaruan',
-          `Versi terpasang saat ini adalah v${currentVersion}. Informasi rilis terbaru belum tersedia.`
-        )
+      const message = `Versi terpasang saat ini v${currentVersion}. Informasi rilis terbaru belum tersedia.`
+      if (manual && showUpToDateDialog) {
+        await showInfo(parentWindow, 'Cek Pembaruan', message)
       }
-      return
+      return { status: 'no-release', currentVersion, message }
     }
 
     if (compareVersions(latest.version, currentVersion) > 0) {
@@ -92,25 +96,33 @@ export async function checkForUpdates({
       if (result.response === 0) {
         await shell.openExternal(latest.downloadUrl)
       }
-      return
+
+      return {
+        status: 'update-available',
+        currentVersion,
+        latestVersion: latest.version,
+        downloadUrl: latest.downloadUrl,
+        message: `Money Tracker v${latest.version} tersedia untuk diunduh.`,
+      }
     }
 
-    if (manual) {
-      await showInfo(
-        parentWindow,
-        'Aplikasi Sudah Terbaru',
-        `Anda sudah menggunakan versi terbaru Money Tracker (v${currentVersion}).`
-      )
+    const message = `Anda sudah menggunakan versi terbaru Money Tracker (v${currentVersion}).`
+    if (manual && showUpToDateDialog) {
+      await showInfo(parentWindow, 'Aplikasi Sudah Terbaru', message)
+    }
+    return {
+      status: 'up-to-date',
+      currentVersion,
+      latestVersion: latest.version,
+      message,
     }
   } catch (error) {
-    if (manual) {
-      const msg = error instanceof Error ? error.message : 'Koneksi gagal'
-      await showInfo(
-        parentWindow,
-        'Gagal Mengecek Pembaruan',
-        `Tidak dapat terhubung ke GitHub untuk mengecek pembaruan (${msg}). Pastikan koneksi internet aktif.`
-      )
+    const msg = error instanceof Error ? error.message : 'Koneksi gagal'
+    const message = `Tidak dapat terhubung ke GitHub (${msg}). Pastikan koneksi internet aktif.`
+    if (manual && showUpToDateDialog) {
+      await showInfo(parentWindow, 'Gagal Mengecek Pembaruan', message)
     }
+    return { status: 'error', currentVersion, message }
   }
 }
 

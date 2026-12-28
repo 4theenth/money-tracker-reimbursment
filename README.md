@@ -36,7 +36,7 @@ gh release download --repo 4theenth/money-tracker-reimbursment --pattern "Money-
 
 ### 2. Pembaruan (Update) Tanpa Kehilangan Data
 
-- Aplikasi otomatis mengecek rilis baru dari GitHub saat online (atau cek manual melalui menu **Bantuan → Cek Pembaruan...**).
+- Aplikasi otomatis mengecek rilis baru dari GitHub saat online (atau cek manual melalui menu **Pengaturan → Bantuan & Pembaruan → Cek Pembaruan** di sidebar kiri).
 - Database lokal dan foto struk disimpan terpisah di **`%APPDATA%\Money Tracker`**, bukan di folder instalasi program.
 - Saat memasang installer versi lebih baru di atas versi lama:
   - Program tergantikan secara otomatis;
@@ -45,10 +45,10 @@ gh release download --repo 4theenth/money-tracker-reimbursment --pattern "Money-
 
 ### 3. Cadangkan, Pulihkan, & Impor Data dari Versi Web
 
-- **Cadangkan Data:** Buka menu **Berkas → Cadangkan Data...** untuk menyimpan file `.zip` berisi snapshot konsisten database SQLite (`VACUUM INTO`) dan seluruh foto struk/logo.
+- **Cadangkan Data:** Buka menu **Pengaturan → Data & Cadangan → Cadangkan Data (.zip)** di sidebar kiri untuk menyimpan file `.zip` berisi snapshot konsisten database SQLite (`VACUUM INTO`) dan seluruh foto struk/logo.
 - **Cadangan Otomatis Harian:** Aplikasi otomatis membuat maksimal 1 cadangan harian di `%APPDATA%\Money Tracker\backups\` (menyimpan 7 cadangan harian terakhir).
-- **Pulihkan Data:** Buka menu **Berkas → Pulihkan Data / Impor Web...** lalu pilih file `.zip` cadangan. Sebelum menimpa, aplikasi otomatis membuat cadangan pengaman (`pre-restore-*.zip`) dari data saat ini.
-- **Impor dari Versi Web Lama:** Buat satu file `.zip` yang berisi `prisma/dev.db` dan folder `public/uploads/` dari proyek web lama, lalu impor melalui **Berkas → Pulihkan Data / Impor Web...**.
+- **Pulihkan Data:** Buka menu **Pengaturan → Data & Cadangan → Pulihkan Data / Impor Web** lalu pilih file `.zip` cadangan. Sebelum menimpa, aplikasi otomatis membuat cadangan pengaman (`pre-restore-*.zip`) dari data saat ini.
+- **Impor dari Versi Web Lama:** Buat satu file `.zip` yang berisi `prisma/dev.db` dan folder `public/uploads/` dari proyek web lama, lalu impor melalui **Pengaturan → Data & Cadangan → Pulihkan Data / Impor Web**.
 
 ---
 

@@ -7,6 +7,7 @@ import { useNotification } from '@/contexts/NotificationContext'
 import { emojiOptions } from '@/lib/config/emojis'
 import Modal from '@/components/Modal'
 import Select from '@/components/ui/Select'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface BudgetItemDetail {
   id?: number
@@ -512,10 +513,13 @@ export default function BudgetPlanningPage() {
         <div className="mb-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                <span>🎯</span>
-                <span>Perencanaan Keuangan (Budget Planning)</span>
-              </h1>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-3xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                  <span>🎯</span>
+                  <span>Perencanaan Keuangan (Budget Planning)</span>
+                </h1>
+                <FeatureGuideButton featureId="budget" />
+              </div>
               <p className="text-gray-600 dark:text-gray-300 mt-1">
                 Tetapkan target anggaran dan pantau realisasi belanja bulanan secara real-time
               </p>
@@ -525,6 +529,7 @@ export default function BudgetPlanningPage() {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                data-guide="budget-copy-prev-btn"
                 onClick={handleCopyPreviousMonth}
                 disabled={copying || loading}
                 className="px-4 py-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 border border-gray-300 dark:border-gray-600 rounded-lg font-medium text-sm transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"
@@ -536,6 +541,7 @@ export default function BudgetPlanningPage() {
 
               <button
                 type="button"
+                data-guide="budget-set-target-btn"
                 onClick={handleOpenEditModal}
                 disabled={loading}
                 className="px-4 py-2.5 bg-brand-primary hover:bg-brand-primary-hover text-white rounded-lg font-semibold text-sm transition-all shadow-sm flex items-center gap-2 disabled:opacity-50"

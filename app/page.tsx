@@ -8,6 +8,7 @@ import { PiggyBank, Wallet, type LucideIcon } from 'lucide-react'
 import CashFlowChart from '@/components/CashFlowChart'
 import QuickAddTransaction from '@/components/QuickAddTransaction'
 import DatabaseStatusToast from '@/components/DatabaseStatusToast'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 const PANEL = 'bg-surface rounded-xl border border-gray-200 dark:border-gray-700'
 const PANEL_LINK = 'text-sm font-medium text-accent hover:text-accent-hover whitespace-nowrap'
@@ -84,12 +85,15 @@ export default async function Home() {
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-6 md:pt-8 pb-24 text-ink">
       <header className="mb-6">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <FeatureGuideButton featureId="dashboard" />
+        </div>
         <p className="text-ink-muted mt-1">Keuangan pribadi dan reimbursement kantor</p>
       </header>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 mb-4">
-        <section aria-label="Total kekayaan" className="on-brand sm:col-span-2 lg:col-span-1 flex flex-col rounded-xl bg-brand-primary p-6 text-white">
+        <section data-guide="dashboard-wealth" aria-label="Total kekayaan" className="on-brand sm:col-span-2 lg:col-span-1 flex flex-col rounded-xl bg-brand-primary p-6 text-white">
           <p className="text-sm font-medium text-white/90">Total kekayaan</p>
           <p className="mt-2 text-3xl xl:text-4xl font-bold break-words">{formatCurrency(cashData.totalWealth)}</p>
           <p className="mt-1 text-sm text-white/90">Tunai ditambah semua tabungan</p>

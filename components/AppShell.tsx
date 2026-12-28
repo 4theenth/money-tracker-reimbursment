@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Menu,
   PiggyBank,
+  Settings,
   Tags,
   Wallet,
   X,
@@ -63,7 +64,20 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           })}
         </ul>
       </nav>
-      <div className="p-3 border-t border-gray-200 dark:border-gray-700">
+      <div className="p-3 border-t border-gray-200 dark:border-gray-700 space-y-2">
+        <Link
+          href="/pengaturan"
+          onClick={onNavigate}
+          aria-current={pathname === '/pengaturan' ? 'page' : undefined}
+          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+            pathname === '/pengaturan'
+              ? 'bg-status-info-light text-accent font-semibold'
+              : 'text-ink-muted hover:bg-paper hover:text-ink'
+          }`}
+        >
+          <Settings aria-hidden="true" className="size-5 shrink-0" />
+          Pengaturan
+        </Link>
         <ThemeToggle />
       </div>
     </>

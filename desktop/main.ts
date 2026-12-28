@@ -5,14 +5,16 @@ import {
   app,
   BrowserWindow,
   dialog,
+  ipcMain,
   Menu,
   nativeTheme,
   session,
   shell,
+  type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
 import { startStandaloneServer, type RunningStandaloneServer } from './server'
-import { checkForUpdates, GITHUB_REPO_URL } from './updater'
+import { checkForUpdates, GITHUB_REPO_URL, type UpdateCheckResult } from './updater'
 import {
   applyBackupRestore,
   createLiveBackupZip,
@@ -29,6 +31,10 @@ let runningServer: RunningStandaloneServer | null = null
 let isQuitting = false
 let isRestoring = false
 const desktopToken = crypto.randomBytes(32).toString('hex')
+
+const MIN_ZOOM = 0.7
+const MAX_ZOOM = 1.5
+const ZOOM_STEP = 0.1
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -119,8 +125,12 @@ async function installDesktopSessionCookie(serverUrl: string): Promise<void> {
   })
 }
 
-async function handleManualBackup(userDataDir: string): Promise<void> {
-  if (!runningServer || !mainWindow || isRestoring) return
+async function handleManualBackup(
+  userDataDir: string
+): Promise<{ ok: boolean; canceled?: boolean; filePath?: string; error?: string }> {
+  if (!runningServer || !mainWindow || isRestoring) {
+    return { ok: false, error: 'Server lokal sedang sibuk.' }
+  }
 
   const defaultName = `money-tracker-backup-${formatDateStamp()}.zip`
   const saveResult = await dialog.showSaveDialog(mainWindow, {
@@ -130,7 +140,7 @@ async function handleManualBackup(userDataDir: string): Promise<void> {
   })
 
   if (saveResult.canceled || !saveResult.filePath) {
-    return
+    return { ok: false, canceled: true }
   }
 
   try {
@@ -142,27 +152,20 @@ async function handleManualBackup(userDataDir: string): Promise<void> {
       outputZipPath: saveResult.filePath,
     })
 
-    await dialog.showMessageBox(mainWindow, {
-      type: 'info',
-      title: 'Cadangan Berhasil Dibuat',
-      message: 'Data keuangan dan foto struk berhasil dicadangkan.',
-      detail: `Lokasi file:\n${saveResult.filePath}`,
-      buttons: ['OK'],
-    })
+    return { ok: true, filePath: saveResult.filePath }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
-    await dialog.showMessageBox(mainWindow, {
-      type: 'error',
-      title: 'Gagal Mencadangkan Data',
-      message: 'Terjadi kesalahan saat membuat file cadangan.',
-      detail: msg,
-      buttons: ['OK'],
-    })
+    return { ok: false, error: msg }
   }
 }
 
-async function handleRestoreBackup(userDataDir: string, logsDir: string): Promise<void> {
-  if (!runningServer || !mainWindow || isRestoring) return
+async function handleRestoreBackup(
+  userDataDir: string,
+  logsDir: string
+): Promise<{ ok: boolean; canceled?: boolean; error?: string }> {
+  if (!runningServer || !mainWindow || isRestoring) {
+    return { ok: false, error: 'Server lokal sedang sibuk.' }
+  }
 
   const openResult = await dialog.showOpenDialog(mainWindow, {
     title: 'Pulihkan Data atau Impor dari Versi Web',
@@ -171,7 +174,7 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
   })
 
   if (openResult.canceled || openResult.filePaths.length === 0) {
-    return
+    return { ok: false, canceled: true }
   }
 
   const chosenZipPath = openResult.filePaths[0]
@@ -188,7 +191,7 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
       detail: msg,
       buttons: ['OK'],
     })
-    return
+    return { ok: false, error: msg }
   }
 
   const sourceLabel =
@@ -212,12 +215,11 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
   })
 
   if (confirmResult.response !== 0) {
-    return
+    return { ok: false, canceled: true }
   }
 
   isRestoring = true
   try {
-    // 1. Save safety backup of current data before stopping server
     await createPreRestoreBackup({
       userDataDir,
       serverUrl: runningServer.url,
@@ -225,20 +227,16 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
       appVersion: app.getVersion(),
     })
 
-    // 2. Show loading screen while swapping database and restarting server
     if (mainWindow && !mainWindow.isDestroyed()) {
       await mainWindow.loadURL(buildSplashDataUrl('Memulihkan data dan memulai ulang server lokal...'))
     }
 
-    // 3. Stop running server cleanly
     const previousServer = runningServer
     runningServer = null
     await previousServer.stop()
 
-    // 4. Replace database and uploads folder
     applyBackupRestore({ userDataDir, parsedBackup })
 
-    // 5. Start fresh standalone server (auto-migrates older schemas automatically)
     runningServer = await startStandaloneServer({
       userDataDir,
       logsDir,
@@ -259,13 +257,14 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
         buttons: ['OK'],
       })
     }
+
+    return { ok: true }
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)
     dialog.showErrorBox(
       'Gagal Memulihkan Data',
       `Terjadi kesalahan saat memulihkan data.\n\n${msg}\n\nCadangan sebelum pemulihan tersimpan di:\n${path.join(userDataDir, 'backups')}`
     )
-    // Attempt to restart server so the user isn't left stranded
     if (!runningServer) {
       try {
         runningServer = await startStandaloneServer({
@@ -284,105 +283,142 @@ async function handleRestoreBackup(userDataDir: string, logsDir: string): Promis
         app.quit()
       }
     }
+    return { ok: false, error: msg }
   } finally {
     isRestoring = false
   }
 }
 
-function setupAppMenu(userDataDir: string, logsDir: string): void {
-  const viewSubmenu: MenuItemConstructorOptions[] = [
-    { label: 'Muat Ulang', role: 'reload' },
-    { type: 'separator' },
-    { label: 'Perbesar', role: 'zoomIn' },
-    { label: 'Perkecil', role: 'zoomOut' },
-    { label: 'Ukuran Normal', role: 'resetZoom' },
-  ]
+function getZoomPercent(): number {
+  if (!mainWindow || mainWindow.isDestroyed()) return 100
+  return Math.round(mainWindow.webContents.getZoomFactor() * 100)
+}
 
+function setZoomClamped(factor: number): number {
+  if (!mainWindow || mainWindow.isDestroyed()) return 100
+  const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(factor * 10) / 10))
+  mainWindow.webContents.setZoomFactor(clamped)
+  return Math.round(clamped * 100)
+}
+
+function setupHiddenShortcutMenu(): void {
+  // Keeps standard keyboard shortcuts working while the native Windows menu bar stays hidden
+  const viewSubmenu: MenuItemConstructorOptions[] = [
+    { role: 'reload' },
+    { role: 'zoomIn' },
+    { role: 'zoomOut' },
+    { role: 'resetZoom' },
+  ]
   if (!app.isPackaged) {
-    viewSubmenu.push({ type: 'separator' }, { label: 'Developer Tools', role: 'toggleDevTools' })
+    viewSubmenu.push({ role: 'toggleDevTools' })
   }
 
   const template: MenuItemConstructorOptions[] = [
-    {
-      label: 'Berkas',
-      submenu: [
-        {
-          label: 'Cadangkan Data...',
-          click: () => {
-            void handleManualBackup(userDataDir)
-          },
-        },
-        {
-          label: 'Pulihkan Data / Impor Web...',
-          click: () => {
-            void handleRestoreBackup(userDataDir, logsDir)
-          },
-        },
-        { type: 'separator' },
-        {
-          label: 'Buka Folder Data',
-          click: () => {
-            void shell.openPath(userDataDir)
-          },
-        },
-        {
-          label: 'Buka Folder Cadangan',
-          click: () => {
-            const backupsDir = path.join(userDataDir, 'backups')
-            fs.mkdirSync(backupsDir, { recursive: true })
-            void shell.openPath(backupsDir)
-          },
-        },
-        { type: 'separator' },
-        { label: 'Keluar', role: 'quit' },
-      ],
-    },
-    {
-      label: 'Tampilan',
-      submenu: viewSubmenu,
-    },
-    {
-      label: 'Bantuan',
-      submenu: [
-        {
-          label: 'Cek Pembaruan...',
-          click: () => {
-            void checkForUpdates({ manual: true, parentWindow: mainWindow })
-          },
-        },
-        {
-          label: 'Buka Folder Log',
-          click: () => {
-            void shell.openPath(logsDir)
-          },
-        },
-        { type: 'separator' },
-        {
-          label: 'Tentang Money Tracker',
-          click: () => {
-            if (!mainWindow) return
-            void dialog.showMessageBox(mainWindow, {
-              type: 'info',
-              title: 'Tentang Money Tracker',
-              message: `Money Tracker v${app.getVersion()}`,
-              detail: [
-                'Aplikasi desktop lokal untuk keuangan pribadi dan reimbursement kantor.',
-                '',
-                `Folder data: ${userDataDir}`,
-                `Repositori: ${GITHUB_REPO_URL}`,
-              ].join('\n'),
-              buttons: ['Buka GitHub', 'Tutup'],
-              defaultId: 1,
-            }).then((res) => {
-              if (res.response === 0) void shell.openExternal(GITHUB_REPO_URL)
-            })
-          },
-        },
-      ],
-    },
+    { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
+    { label: 'View', submenu: viewSubmenu },
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+function assertAuthorizedSender(event: IpcMainInvokeEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) {
+    throw new Error('Unauthorized IPC caller')
+  }
+}
+
+function registerDesktopIpcHandlers(userDataDir: string, logsDir: string): void {
+  const backupsDir = path.join(userDataDir, 'backups')
+
+  ipcMain.handle('desktop:get-app-info', (event) => {
+    assertAuthorizedSender(event)
+    const dbPath = path.join(userDataDir, 'money-tracker.db')
+    let dbSizeBytes: number | null = null
+    if (fs.existsSync(dbPath)) {
+      dbSizeBytes = fs.statSync(dbPath).size
+    }
+
+    let autoBackupCount = 0
+    if (fs.existsSync(backupsDir)) {
+      autoBackupCount = fs
+        .readdirSync(backupsDir)
+        .filter((f) => f.startsWith('auto-backup-') && f.endsWith('.zip')).length
+    }
+
+    return {
+      version: app.getVersion(),
+      userDataDir,
+      backupsDir,
+      logsDir,
+      repoUrl: GITHUB_REPO_URL,
+      zoomPercent: getZoomPercent(),
+      dbSizeBytes,
+      autoBackupCount,
+    }
+  })
+
+  ipcMain.handle('desktop:backup-data', async (event) => {
+    assertAuthorizedSender(event)
+    return handleManualBackup(userDataDir)
+  })
+
+  ipcMain.handle('desktop:restore-data', async (event) => {
+    assertAuthorizedSender(event)
+    return handleRestoreBackup(userDataDir, logsDir)
+  })
+
+  ipcMain.handle('desktop:open-data-folder', async (event) => {
+    assertAuthorizedSender(event)
+    await shell.openPath(userDataDir)
+  })
+
+  ipcMain.handle('desktop:open-backups-folder', async (event) => {
+    assertAuthorizedSender(event)
+    fs.mkdirSync(backupsDir, { recursive: true })
+    await shell.openPath(backupsDir)
+  })
+
+  ipcMain.handle('desktop:open-logs-folder', async (event) => {
+    assertAuthorizedSender(event)
+    fs.mkdirSync(logsDir, { recursive: true })
+    await shell.openPath(logsDir)
+  })
+
+  ipcMain.handle('desktop:open-github-repo', async (event) => {
+    assertAuthorizedSender(event)
+    await shell.openExternal(GITHUB_REPO_URL)
+  })
+
+  ipcMain.handle('desktop:reload-window', (event) => {
+    assertAuthorizedSender(event)
+    mainWindow?.webContents.reload()
+  })
+
+  ipcMain.handle('desktop:zoom-in', (event) => {
+    assertAuthorizedSender(event)
+    const current = mainWindow?.webContents.getZoomFactor() ?? 1
+    return setZoomClamped(current + ZOOM_STEP)
+  })
+
+  ipcMain.handle('desktop:zoom-out', (event) => {
+    assertAuthorizedSender(event)
+    const current = mainWindow?.webContents.getZoomFactor() ?? 1
+    return setZoomClamped(current - ZOOM_STEP)
+  })
+
+  ipcMain.handle('desktop:zoom-reset', (event) => {
+    assertAuthorizedSender(event)
+    return setZoomClamped(1)
+  })
+
+  ipcMain.handle('desktop:check-updates', async (event): Promise<UpdateCheckResult> => {
+    assertAuthorizedSender(event)
+    return checkForUpdates({
+      manual: true,
+      parentWindow: mainWindow,
+      showUpToDateDialog: false,
+    })
+  })
 }
 
 function setupDownloadHandler(): void {
@@ -405,6 +441,7 @@ function createMainWindow(): BrowserWindow {
     title: 'Money Tracker',
     backgroundColor: bg,
     icon: resolveWindowIconPath(),
+    autoHideMenuBar: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -414,11 +451,13 @@ function createMainWindow(): BrowserWindow {
     },
   })
 
+  // Keep native menu bar hidden on Windows/Linux; controls live inside the Pengaturan page
+  win.setMenuBarVisibility(false)
+
   win.once('ready-to-show', () => {
     win.show()
   })
 
-  // Block navigation outside the local app server and redirect external links to OS browser
   win.webContents.on('will-navigate', (event, targetUrl) => {
     if (targetUrl.startsWith('data:text/html')) return
     if (!isAllowedAppUrl(targetUrl)) {
@@ -473,7 +512,8 @@ async function bootstrap(): Promise<void> {
   const userDataDir = app.getPath('userData')
   const logsDir = path.join(userDataDir, 'logs')
 
-  setupAppMenu(userDataDir, logsDir)
+  setupHiddenShortcutMenu()
+  registerDesktopIpcHandlers(userDataDir, logsDir)
   setupDownloadHandler()
 
   mainWindow = createMainWindow()

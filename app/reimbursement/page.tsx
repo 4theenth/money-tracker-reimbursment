@@ -11,6 +11,7 @@ import DateRangePicker from '@/components/DateRangePicker'
 import SavingsLocationField from '@/components/SavingsLocationField'
 import Select from '@/components/ui/Select'
 import DatePickerInput from '@/components/ui/DatePickerInput'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface ReimbursementCategory {
   id: number
@@ -302,9 +303,12 @@ export default function ReimbursementPage() {
         {/* Header */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
-              🏢 Reimbursement Kantor
-            </h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
+                🏢 Reimbursement Kantor
+              </h1>
+              <FeatureGuideButton featureId="reimbursement" />
+            </div>
             <p className="text-gray-600 dark:text-gray-300 mt-1">
               Kelola pengeluaran kantor yang perlu direimburs
             </p>
@@ -312,12 +316,14 @@ export default function ReimbursementPage() {
           
           <div className="flex flex-wrap gap-2">
             <button
+              data-guide="reimb-add-btn"
               onClick={() => setIsFormOpen(true)}
               className="bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
             >
               ➕ Tambah Reimbursement
             </button>
             <button
+              data-guide="reimb-company-btn"
               onClick={() => setIsCompanyModalOpen(true)}
               className="bg-brand-secondary hover:bg-brand-secondary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
             >
@@ -330,6 +336,7 @@ export default function ReimbursementPage() {
               📂 Kelola Kategori
             </Link>
             <button
+              data-guide="reimb-export-btn"
               onClick={() => setIsExportModalOpen(true)}
               className="bg-action-save hover:bg-action-save-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
             >
