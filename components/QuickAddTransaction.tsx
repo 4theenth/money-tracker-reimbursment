@@ -164,6 +164,7 @@ export default function QuickAddTransaction({ onSuccess }: QuickAddProps) {
     <>
       {/* Floating Button */}
       <button
+        data-guide="dashboard-quick-add"
         onClick={() => setIsOpen(true)}
         className="fixed bottom-6 right-6 bg-brand-primary hover:bg-brand-primary-hover text-white p-4 rounded-full shadow-2xl transition-all z-50 flex items-center gap-2"
       >

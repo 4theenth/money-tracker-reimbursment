@@ -6,6 +6,7 @@ import { useNotification } from '@/contexts/NotificationContext'
 import { CATEGORY_NAME_MAX_LENGTH } from '@/lib/category-name'
 import { isSystemCategory } from '@/lib/system-categories'
 import { emojiOptions } from '@/lib/config/emojis'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface Category {
   id: number
@@ -354,9 +355,12 @@ export default function KategoriPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
-              🏷️ Kelola Kategori
-            </h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
+                🏷️ Kelola Kategori
+              </h1>
+              <FeatureGuideButton featureId="kategori" />
+            </div>
             <p className="text-gray-600 dark:text-gray-300 mt-1">
               Tambah, edit, atau nonaktifkan kategori transaksi
             </p>
@@ -364,11 +368,13 @@ export default function KategoriPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/admin/emoji-manager"
+              data-guide="kategori-emoji-btn"
               className="bg-brand-secondary hover:bg-brand-secondary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
             >
               🎨 Kelola Emoji
             </Link>
             <button
+              data-guide="kategori-add-btn"
               onClick={() => {
                 setIsFormOpen(true)
                 setEditingId(null)

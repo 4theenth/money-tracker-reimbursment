@@ -8,6 +8,7 @@ import Select from '@/components/ui/Select'
 import DatePickerInput from '@/components/ui/DatePickerInput'
 import ReimbursementFormFields from '@/components/ReimbursementFormFields'
 import SavingsLocationField from '@/components/SavingsLocationField'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface Category {
   id: number
@@ -261,12 +262,16 @@ export default function TransaksiPage() {
         <div className="mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-gray-800 dark:text-white">💰 Transaksi</h1>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-3xl font-bold text-gray-800 dark:text-white">💰 Transaksi</h1>
+                <FeatureGuideButton featureId="transaksi" />
+              </div>
               <p className="text-gray-600 dark:text-gray-300 mt-1">
                 Kelola pemasukan dan pengeluaran
               </p>
             </div>
             <button
+              data-guide="transaksi-add-btn"
               onClick={() => {
               setIsFormOpen(true)
               setEditingId(null)
@@ -443,7 +448,7 @@ export default function TransaksiPage() {
               </Modal>
 
         {/* Filters */}
-        <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
+        <div data-guide="transaksi-filters" className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

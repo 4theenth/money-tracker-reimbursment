@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import Link from 'next/link'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface Category {
   id: number
@@ -98,15 +99,19 @@ export default function TabunganPage() {
         <div className="mb-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
-                💎 Tracking Tabungan
-              </h1>
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
+                  💎 Tracking Tabungan
+                </h1>
+                <FeatureGuideButton featureId="tabungan" />
+              </div>
               <p className="text-gray-600 dark:text-gray-300 mt-1">
                 Monitor perkembangan tabungan per lokasi
               </p>
             </div>
             <Link
               href="/transaksi"
+              data-guide="tabungan-add-btn"
               className="bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
             >
               + Tambah Tabungan
@@ -131,7 +136,7 @@ export default function TabunganPage() {
         </div>
 
         {/* Breakdown by Location */}
-        <div className="mb-8">
+        <div data-guide="tabungan-breakdown" className="mb-8">
           <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4">
             Saldo per Lokasi
           </h2>

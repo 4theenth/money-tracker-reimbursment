@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import { useNotification } from '@/contexts/NotificationContext'
 import Select from '@/components/ui/Select'
+import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface Transaction {
   id: number
@@ -176,9 +177,12 @@ export default function BukuTabunganPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6 print:mb-4">
           <div>
-            <h1 className="text-3xl font-bold text-gray-800 dark:text-white print:text-2xl">
-              📖 Buku Tabungan & Mutasi Rekening
-            </h1>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-3xl font-bold text-gray-800 dark:text-white print:text-2xl">
+                📖 Buku Tabungan & Mutasi Rekening
+              </h1>
+              <FeatureGuideButton featureId="buku-tabungan" />
+            </div>
             <p className="text-gray-600 dark:text-gray-300 mt-1 print:text-sm">
               Rekap aliran dana debit, kredit, dan saldo berjalan
             </p>
@@ -188,7 +192,7 @@ export default function BukuTabunganPage() {
         {/* Filters */}
         <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm p-4 mb-6 print:hidden">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+            <div data-guide="passbook-filters" className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
               {/* Account Filter */}
               <div className="sm:col-span-1">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -247,7 +251,7 @@ export default function BukuTabunganPage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2 lg:pb-0.5">
+            <div data-guide="passbook-export-actions" className="flex flex-wrap items-center gap-2 lg:pb-0.5">
               <button
                 type="button"
                 onClick={handleExportExcel}
