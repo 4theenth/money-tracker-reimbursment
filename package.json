@@ -12,7 +12,7 @@
     "desktop:compile": "tsc -p desktop/tsconfig.json",
     "desktop:dev": "npm run desktop:compile && electron .",
     "desktop:pack": "npm run build && npm run prepare-standalone && npm run desktop:compile && electron-builder --win --dir --config electron-builder.yml",
-    "desktop:build": "npm run build && npm run prepare-standalone && npm run desktop:compile && electron-builder --win --config electron-builder.yml",
+    "desktop:build": "npm run build && npm run prepare-standalone && npm run desktop:compile && electron-builder --win --config electron-builder.yml --publish never",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
