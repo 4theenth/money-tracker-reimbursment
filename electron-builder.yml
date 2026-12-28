@@ -30,3 +30,8 @@ nsis:
   deleteAppDataOnUninstall: false
   installerIcon: desktop/assets/icon.ico
   uninstallerIcon: desktop/assets/icon.ico
+
+publish:
+  provider: github
+  owner: 4theenth
+  repo: money-tracker-reimbursment
