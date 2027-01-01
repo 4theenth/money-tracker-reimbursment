@@ -4,6 +4,10 @@ Aplikasi **desktop Windows** dan **web lokal** untuk pencatatan keuangan pribadi
 
 Seluruh data tersimpan **100% lokal di komputer masing-masing pengguna** menggunakan SQLite (tanpa server eksternal, tanpa akun cloud, dan tetap berjalan offline).
 
+![Dashboard Money Tracker](assets/screenshots/dashboard.png)
+
+> *Seluruh angka pada tangkapan layar di dokumen ini merupakan data demo.*
+
 ---
 
 ## Untuk Pengguna (Aplikasi Desktop Windows)
@@ -60,7 +64,40 @@ gh release download --repo 4theenth/money-tracker-reimbursment --pattern "Money-
 - **Perencanaan Anggaran Bulanan:** Target pendapatan & alokasi per kategori, indikator status (`OK` / `ALERT` / `OVER`), salin target dari bulan sebelumnya.
 - **Reimbursement Kantor:** Keterkaitan otomatis dengan transaksi pengeluaran dan pemasukan penggantian saat ditandai dibayar, upload foto struk (otomatis dioptimasi JPEG), profil banyak perusahaan + logo (PNG), serta export laporan Excel & PDF dengan gambar struk inline.
 - **Kategori & Emoji Manager:** Kategori custom dengan proteksi kategori sistem inti (`Tabungan`, `Penarikan Tabungan`, `Reimbursement Kantor`, `Reimbursement Diterima`) dan kustomisasi daftar emoji tersimpan di database.
+- **Pengaturan Desktop & Panduan Per Fitur (`ⓘ`):** Cadangan/pemulihan `.zip`, kontrol zoom, cek pembaruan GitHub Releases, serta pop-up panduan berpanah saat pertama kali membuka tiap fitur yang dapat diputar ulang kapan saja melalui ikon **`ⓘ`**.
 - **Tema Terang / Gelap / Ikuti Sistem:** Mendukung mode cetak terang otomatis.
+
+### Cuplikan Tampilan Aplikasi
+
+#### Manajemen Transaksi
+Catat pemasukan, pengeluaran, maupun transfer antar rekening lengkap dengan filter tipe, kategori, dan pencarian cepat.
+
+![Halaman Transaksi Money Tracker](assets/screenshots/transaksi.png)
+
+#### Tracking Tabungan Multi-Rekening
+Pantau akumulasi saldo dan jumlah transaksi di tiap lokasi penyimpanan (seperti Bank BCA, Bank BRI, Dana Darurat, atau rekening custom) serta akses langsung ke Buku Tabungan.
+
+![Halaman Tabungan Money Tracker](assets/screenshots/tabungan.png)
+
+#### Perencanaan Anggaran Bulanan (Budget Planning)
+Tetapkan target pendapatan dan batas belanja per kategori dengan indikator serapan otomatis (`OK` / `ALERT` / `OVER`) serta salin target dari bulan sebelumnya.
+
+![Halaman Perencanaan Anggaran Money Tracker](assets/screenshots/budget.png)
+
+#### Reimbursement Kantor
+Kelola pengeluaran operasional kantor yang perlu diganti, pantau status *Menunggu Dibayar* vs *Sudah Dibayar*, breakdown per kategori, profil perusahaan, hingga export laporan Excel & PDF beserta foto struk.
+
+![Halaman Reimbursement Kantor Money Tracker](assets/screenshots/reimbursement.png)
+
+#### Pengaturan Desktop (Data, Cadangan, Tampilan, & Pembaruan)
+Seluruh kontrol desktop — cadangkan `.zip`, pulihkan atau impor data web lama, lokasi folder lokal, tema, skala zoom, dan cek pembaruan — terpusat di menu **Pengaturan** pada sidebar kiri.
+
+![Halaman Pengaturan Desktop Money Tracker](assets/screenshots/pengaturan.png)
+
+#### Panduan Awal Per Fitur & Pengingat `ⓘ`
+Setiap fitur dilengkapi pop-up panduan ringkas berpanah ke tombol terkait saat pertama kali dibuka, dan dapat ditampilkan ulang kapan saja lewat tombol **`ⓘ`**.
+
+![Pop-up Panduan Fitur Berpanah Money Tracker](assets/screenshots/panduan-fitur.png)
 
 ---
 
@@ -144,6 +181,7 @@ $env:CIRCLE_NODE_TOTAL='2'; npm run desktop:build
 ```
 money-tracker-web/
 ├── app/                      # Next.js App Router (halaman & API routes)
+├── assets/screenshots/       # Tangkapan layar aplikasi untuk dokumentasi README
 ├── components/               # Komponen React & UI reusable
 ├── contexts/                 # React Context (notifikasi & konfirmasi)
 ├── desktop/                  # Pembungkus desktop Electron (main, server, backup, zip, updater)
