@@ -12,12 +12,14 @@ import {
   RotateCcw,
   ShieldCheck,
   Upload,
+  Wallet,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react'
 import { useNotification } from '@/contexts/NotificationContext'
 import ThemeToggle from '@/components/ThemeToggle'
 import FeatureGuideButton from '@/components/FeatureGuide'
+import OpeningBalanceEditor from '@/components/OpeningBalanceEditor'
 import { resetAllFeatureGuides } from '@/lib/feature-guides'
 import {
   getDesktopBridge,
@@ -161,6 +163,35 @@ export default function PengaturanPage() {
       )}
 
       <div className="space-y-5">
+        {/* 0. Saldo Awal Rekening (aktif di mode Desktop maupun Web) */}
+        <section aria-labelledby="section-opening-balance" className={CARD}>
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-9 items-center justify-center rounded-lg bg-status-info-light text-accent shrink-0">
+                <Wallet aria-hidden="true" className="size-5" />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 id="section-opening-balance" className="text-lg font-semibold">
+                    Saldo Awal Rekening
+                  </h2>
+                  <FeatureGuideButton
+                    featureId="pengaturan-saldo-awal"
+                    autoShow={false}
+                    size="sm"
+                    label="Panduan Saldo Awal Rekening"
+                  />
+                </div>
+                <p className="text-sm text-ink-muted">
+                  Tetapkan saldo awal dompet dan setiap rekening bank sebelum pencatatan transaksi dimulai
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <OpeningBalanceEditor />
+        </section>
+
         {/* 1. Data & Cadangan (pengganti menu Berkas) */}
         <section aria-labelledby="section-data" className={CARD}>
           <div className="flex items-start justify-between gap-3 mb-4">

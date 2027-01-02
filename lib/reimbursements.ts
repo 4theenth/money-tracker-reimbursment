@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { deleteUploadFileIfExists } from '@/lib/paths'
+import { getOpeningBalances, getTotalOpeningBalance } from '@/lib/opening-balances'
 
 const PAYMENT_CATEGORY_NAME = 'Reimbursement Diterima'
 
@@ -10,13 +11,16 @@ const REIMBURSEMENT_INCLUDE = {
 } satisfies Prisma.ReimbursementInclude
 
 export async function recalculateBalances() {
-  const transactions = await prisma.transaction.findMany({
-    select: { id: true, income: true, expense: true, balance: true },
-    orderBy: [{ date: 'asc' }, { id: 'asc' }],
-  })
+  const [openingBalances, transactions] = await Promise.all([
+    getOpeningBalances(),
+    prisma.transaction.findMany({
+      select: { id: true, income: true, expense: true, balance: true },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
+    }),
+  ])
 
   const updates: Array<{ id: number; balance: number }> = []
-  let balance = 0
+  let balance = getTotalOpeningBalance(openingBalances)
   for (const transaction of transactions) {
     balance = balance + transaction.income - transaction.expense
     if (transaction.balance !== balance) {

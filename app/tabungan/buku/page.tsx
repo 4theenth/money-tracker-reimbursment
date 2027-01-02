@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatOpeningDateLabel } from '@/lib/opening-balances-utils'
 import { useNotification } from '@/contexts/NotificationContext'
 import Select from '@/components/ui/Select'
 import FeatureGuideButton from '@/components/FeatureGuide'
@@ -29,6 +30,8 @@ interface PassbookData {
   }
   startBalance: number
   endBalance: number
+  openingBalance?: number
+  openingBalanceDate?: string | null
   totalDebit: number
   totalCredit: number
   transactions: Transaction[]
@@ -316,6 +319,14 @@ export default function BukuTabunganPage() {
                 <span className="font-bold text-gray-800 dark:text-gray-200 text-sm">
                   {formatCurrency(passbook.startBalance)}
                 </span>
+                {passbook.openingBalance !== undefined && passbook.openingBalance > 0 && (
+                  <span className="block mt-0.5 text-[11px] text-ink-muted">
+                    Termasuk saldo awal {formatCurrency(passbook.openingBalance)}
+                    {formatOpeningDateLabel(passbook.openingBalanceDate ?? null)
+                      ? ` (per ${formatOpeningDateLabel(passbook.openingBalanceDate ?? null)})`
+                      : ''}
+                  </span>
+                )}
               </div>
               <div className="p-3 bg-white dark:bg-gray-800 rounded border border-gray-200 dark:border-gray-700">
                 <span className="text-gray-500 dark:text-gray-400 block">Total Masuk (Kredit):</span>
