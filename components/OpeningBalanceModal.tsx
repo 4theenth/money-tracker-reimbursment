@@ -15,7 +15,12 @@ export default function OpeningBalanceModal({ isOpen, onClose, onSaved }: Props)
   useEffect(() => {
     if (!isOpen) return
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') {
+        if (document.querySelector('[role="dialog"][aria-label="Pilih tanggal"]')) {
+          return
+        }
+        onClose()
+      }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
@@ -25,7 +30,7 @@ export default function OpeningBalanceModal({ isOpen, onClose, onSaved }: Props)
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[9980] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="opening-balance-modal-title"

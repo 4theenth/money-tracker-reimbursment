@@ -238,36 +238,127 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideStep[]> = {
 }
 
 const GUIDE_STORAGE_PREFIX = 'money-tracker:guide-seen:'
+const memorySeenGuides = new Set<FeatureGuideId>()
+let serverLoadPromise: Promise<Set<FeatureGuideId>> | null = null
 
 export function getGuideStorageKey(id: FeatureGuideId): string {
   return `${GUIDE_STORAGE_PREFIX}${id}`
 }
 
+function readLocalSeenGuides(): FeatureGuideId[] {
+  if (typeof window === 'undefined') return []
+  const found: FeatureGuideId[] = []
+  try {
+    for (const id of Object.keys(FEATURE_GUIDES) as FeatureGuideId[]) {
+      if (localStorage.getItem(getGuideStorageKey(id)) === '1') {
+        found.push(id)
+      }
+    }
+  } catch {
+    // Ignore blocked storage
+  }
+  return found
+}
+
+/**
+ * Loads permanently dismissed feature guides from SQLite (`app_settings.seen_feature_guides`)
+ * once per session and merges with localStorage so tutorials never repeat across desktop restarts.
+ */
+export function ensureSeenGuidesLoaded(): Promise<Set<FeatureGuideId>> {
+  if (typeof window === 'undefined') {
+    return Promise.resolve(memorySeenGuides)
+  }
+
+  if (serverLoadPromise) {
+    return serverLoadPromise
+  }
+
+  serverLoadPromise = (async () => {
+    const localSeen = readLocalSeenGuides()
+    for (const id of localSeen) {
+      memorySeenGuides.add(id)
+    }
+
+    try {
+      const res = await fetch('/api/settings/feature-guides', { cache: 'no-store' })
+      if (res.ok) {
+        const data = (await res.json()) as { seen?: unknown }
+        const serverSeen = new Set<FeatureGuideId>()
+        if (Array.isArray(data.seen)) {
+          for (const item of data.seen) {
+            if (typeof item === 'string' && item in FEATURE_GUIDES) {
+              const id = item as FeatureGuideId
+              serverSeen.add(id)
+              memorySeenGuides.add(id)
+              try {
+                localStorage.setItem(getGuideStorageKey(id), '1')
+              } catch {
+                // Ignore blocked storage
+              }
+            }
+          }
+        }
+
+        // Backfill any locally-seen guides up to SQLite if missing on server
+        const missingOnServer = localSeen.filter((id) => !serverSeen.has(id))
+        if (missingOnServer.length > 0) {
+          void fetch('/api/settings/feature-guides', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ seen: missingOnServer }),
+          }).catch(() => {})
+        }
+      }
+    } catch {
+      // Fall back to in-memory / localStorage when offline or during test mocks
+    }
+
+    return memorySeenGuides
+  })()
+
+  return serverLoadPromise
+}
+
 export function isFeatureGuideSeen(id: FeatureGuideId): boolean {
   if (typeof window === 'undefined') return true
+  if (memorySeenGuides.has(id)) return true
   try {
     return localStorage.getItem(getGuideStorageKey(id)) === '1'
   } catch {
-    return true
+    return false
   }
 }
 
 export function markFeatureGuideSeen(id: FeatureGuideId): void {
   if (typeof window === 'undefined') return
+  memorySeenGuides.add(id)
   try {
     localStorage.setItem(getGuideStorageKey(id), '1')
   } catch {
     // Ignore blocked storage
   }
+  void fetch('/api/settings/feature-guides', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ featureId: id }),
+    keepalive: true,
+  }).catch(() => {})
 }
 
-export function resetAllFeatureGuides(): void {
+export async function resetAllFeatureGuides(): Promise<void> {
   if (typeof window === 'undefined') return
+  memorySeenGuides.clear()
+  serverLoadPromise = Promise.resolve(memorySeenGuides)
   try {
     for (const id of Object.keys(FEATURE_GUIDES) as FeatureGuideId[]) {
       localStorage.removeItem(getGuideStorageKey(id))
     }
   } catch {
     // Ignore blocked storage
+  }
+  try {
+    await fetch('/api/settings/feature-guides', { method: 'DELETE' })
+  } catch {
+    // Ignore network error
   }
 }

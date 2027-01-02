@@ -139,8 +139,8 @@ export default function PengaturanPage() {
     }
   }
 
-  const handleResetGuides = () => {
-    resetAllFeatureGuides()
+  const handleResetGuides = async () => {
+    await resetAllFeatureGuides()
     showSuccess('Panduan awal semua fitur direset. Panduan akan muncul lagi saat Anda membuka tiap halaman.')
   }
 

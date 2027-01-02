@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { Info, X } from 'lucide-react'
 import {
   FEATURE_GUIDES,
+  ensureSeenGuidesLoaded,
   isFeatureGuideSeen,
   markFeatureGuideSeen,
   type FeatureGuideId,
@@ -136,17 +137,28 @@ export default function FeatureGuideButton({
     setGeometry(computeGeometry(el, currentStep.placement ?? 'bottom'))
   }, [currentStep])
 
-  // Auto-open once on first visit to this feature (scheduled async to avoid sync setState-in-effect)
+  // Auto-open once on first visit to this feature after verifying persisted DB state
   useEffect(() => {
     if (!autoShow || !steps || steps.length === 0) return
-    if (isFeatureGuideSeen(featureId)) return
 
-    const timer = window.setTimeout(() => {
-      setStepIndex(0)
-      setIsOpen(true)
-    }, 450)
+    let cancelled = false
+    let timer: number | undefined
 
-    return () => window.clearTimeout(timer)
+    void ensureSeenGuidesLoaded().then(() => {
+      if (cancelled || isFeatureGuideSeen(featureId)) return
+      timer = window.setTimeout(() => {
+        if (cancelled || isFeatureGuideSeen(featureId)) return
+        setStepIndex(0)
+        setIsOpen(true)
+      }, 450)
+    })
+
+    return () => {
+      cancelled = true
+      if (timer !== undefined) {
+        window.clearTimeout(timer)
+      }
+    }
   }, [autoShow, featureId, steps])
 
   // Scroll target into view and track resize/scroll while open

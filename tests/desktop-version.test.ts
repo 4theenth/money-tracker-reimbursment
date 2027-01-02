@@ -1,3 +1,4 @@
+import * as net from 'net'
 import { describe, expect, it } from 'vitest'
 import {
   compareVersions,
@@ -5,6 +6,7 @@ import {
   parseLatestReleasePayload,
   selectInstallerAsset,
 } from '@/desktop/version'
+import { findFreePort } from '@/desktop/server'
 
 describe('desktop/version', () => {
   it('normalizes version tags cleanly', () => {
@@ -48,5 +50,25 @@ describe('desktop/version', () => {
       'https://github.com/4theenth/money-tracker-reimbursment/releases/tag/v1.2.0'
     )
     expect(parseLatestReleasePayload({}, 'https://example.com')).toBeNull()
+  })
+
+  it('reuses a preferred localhost port when free and falls back when occupied', async () => {
+    const blocker = net.createServer()
+    await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', () => resolve()))
+    const busyAddr = blocker.address()
+    const busyPort = typeof busyAddr === 'object' && busyAddr ? busyAddr.port : 0
+
+    try {
+      // Occupied preferred port must fall back to a different free port
+      const fallbackPort = await findFreePort(busyPort)
+      expect(fallbackPort).toBeGreaterThan(0)
+      expect(fallbackPort).not.toBe(busyPort)
+    } finally {
+      await new Promise<void>((resolve) => blocker.close(() => resolve()))
+    }
+
+    // Now that the port is released, requesting it should reuse it
+    const reusedPort = await findFreePort(busyPort)
+    expect(reusedPort).toBe(busyPort)
   })
 })
