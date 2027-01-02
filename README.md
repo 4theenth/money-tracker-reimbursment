@@ -60,7 +60,7 @@ gh release download --repo 4theenth/money-tracker-reimbursment --pattern "Money-
 
 - **Dashboard & Arus Kas:** Total kekayaan, saldo tunai vs tabungan per rekening, grafik arus kas 6 bulan terakhir, ringkasan klaim tertunda, dan progres anggaran bulan berjalan.
 - **Manajemen Transaksi:** Pemasukan, pengeluaran, transfer tabungan, sumber dana multi-rekening, *Quick Add*, pencarian & filter rentang tanggal.
-- **Buku Tabungan & Multi-Rekening:** Breakdown saldo per rekening (Tunai/Dompet, Bank BCA, Bank BRI, atau rekening custom), mutasi berjalan, cetak tema terang, serta export Excel & PDF.
+- **Buku Tabungan, Saldo Awal, & Multi-Rekening:** Atur saldo awal per rekening beserta tanggal mulai opsional (tanpa memengaruhi grafik arus kas maupun anggaran), breakdown saldo per rekening (Tunai/Dompet, Bank BCA, Bank BRI, atau rekening custom), mutasi berjalan, cetak tema terang, serta export Excel & PDF.
 - **Perencanaan Anggaran Bulanan:** Target pendapatan & alokasi per kategori, indikator status (`OK` / `ALERT` / `OVER`), salin target dari bulan sebelumnya.
 - **Reimbursement Kantor:** Keterkaitan otomatis dengan transaksi pengeluaran dan pemasukan penggantian saat ditandai dibayar, upload foto struk (otomatis dioptimasi JPEG), profil banyak perusahaan + logo (PNG), serta export laporan Excel & PDF dengan gambar struk inline.
 - **Kategori & Emoji Manager:** Kategori custom dengan proteksi kategori sistem inti (`Tabungan`, `Penarikan Tabungan`, `Reimbursement Kantor`, `Reimbursement Diterima`) dan kustomisasi daftar emoji tersimpan di database.

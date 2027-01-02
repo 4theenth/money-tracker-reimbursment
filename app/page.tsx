@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { formatCurrency } from '@/lib/utils'
 import { getBudgetPlanningData } from '@/lib/budget'
 import { calculateAccountBalances, getMonthlyCashFlow } from '@/lib/accounts'
+import { formatOpeningDateLabel, hasAnyOpeningBalance } from '@/lib/opening-balances'
 import { connection } from 'next/server'
 import Link from 'next/link'
 import { PiggyBank, Wallet, type LucideIcon } from 'lucide-react'
@@ -9,6 +10,7 @@ import CashFlowChart from '@/components/CashFlowChart'
 import QuickAddTransaction from '@/components/QuickAddTransaction'
 import DatabaseStatusToast from '@/components/DatabaseStatusToast'
 import FeatureGuideButton from '@/components/FeatureGuide'
+import DashboardOpeningBalanceButton from '@/components/DashboardOpeningBalanceButton'
 
 const PANEL = 'bg-surface rounded-xl border border-gray-200 dark:border-gray-700'
 const PANEL_LINK = 'text-sm font-medium text-accent hover:text-accent-hover whitespace-nowrap'
@@ -81,6 +83,8 @@ export default async function Home() {
   }
 
   const savingsLocations = Object.entries(cashData.locationBalances).filter(([name]) => name !== 'Tunai / Dompet')
+  const hasOpening = hasAnyOpeningBalance(cashData.openingBalances)
+  const openingDateLabel = formatOpeningDateLabel(cashData.openingBalances.effectiveDate)
 
   return (
     <div className="mx-auto max-w-7xl px-4 md:px-8 pt-6 md:pt-8 pb-24 text-ink">
@@ -96,10 +100,17 @@ export default async function Home() {
         <section data-guide="dashboard-wealth" aria-label="Total kekayaan" className="on-brand sm:col-span-2 lg:col-span-1 flex flex-col rounded-xl bg-brand-primary p-6 text-white">
           <p className="text-sm font-medium text-white/90">Total kekayaan</p>
           <p className="mt-2 text-3xl xl:text-4xl font-bold break-words">{formatCurrency(cashData.totalWealth)}</p>
-          <p className="mt-1 text-sm text-white/90">Tunai ditambah semua tabungan</p>
-          <Link href="/tabungan/buku" className="mt-auto pt-4 text-sm font-medium text-white underline underline-offset-4">
-            Lihat buku tabungan
-          </Link>
+          <p className="mt-1 text-sm text-white/90">
+            {cashData.totalOpeningBalance > 0
+              ? `Termasuk saldo awal ${formatCurrency(cashData.totalOpeningBalance)}${openingDateLabel ? ` (per ${openingDateLabel})` : ''}`
+              : 'Tunai ditambah semua tabungan'}
+          </p>
+          <div className="mt-auto pt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <Link href="/tabungan/buku" className="text-sm font-medium text-white underline underline-offset-4">
+              Lihat buku tabungan
+            </Link>
+            <DashboardOpeningBalanceButton hasOpeningBalance={hasOpening} />
+          </div>
         </section>
         <BalanceCard label="Tunai di dompet" amount={cashData.cashOnHand} href="/transaksi" linkLabel="Lihat transaksi" Icon={Wallet} />
         <BalanceCard label="Tabungan" amount={cashData.totalSavings} href="/tabungan" linkLabel="Lihat tabungan" Icon={PiggyBank} />

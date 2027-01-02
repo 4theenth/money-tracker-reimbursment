@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { getOpeningBalanceForLocation, getOpeningBalances } from '@/lib/opening-balances'
 
 export interface PassbookTx {
   id: number
@@ -28,6 +29,8 @@ export interface PassbookResult {
   }
   startBalance: number
   endBalance: number
+  openingBalance: number
+  openingBalanceDate: string | null
   totalDebit: number
   totalCredit: number
   transactions: PassbookTx[]
@@ -153,14 +156,18 @@ export async function getPassbookData(
     return { relevant, debit, credit, isTransfer, displayDesc }
   }
 
-  // 1. Fetch previous transactions for start balance
-  const previousTransactions = await prisma.transaction.findMany({
-    where: { date: { lt: startDate } },
-    include: { category: true },
-    orderBy: { date: 'asc' }
-  })
+  // 1. Load configured opening balances & previous transactions for start balance
+  const [openingBalances, previousTransactions] = await Promise.all([
+    getOpeningBalances(),
+    prisma.transaction.findMany({
+      where: { date: { lt: startDate } },
+      include: { category: true },
+      orderBy: { date: 'asc' },
+    }),
+  ])
 
-  let startingBalance = 0
+  const accountOpeningBalance = getOpeningBalanceForLocation(openingBalances, location)
+  let startingBalance = accountOpeningBalance
   for (const t of previousTransactions) {
     const { relevant, debit, credit } = evaluateTxFlow(t, location)
     if (relevant) {
@@ -222,6 +229,8 @@ export async function getPassbookData(
     },
     startBalance: startingBalance,
     endBalance: runningBalance,
+    openingBalance: accountOpeningBalance,
+    openingBalanceDate: openingBalances.effectiveDate,
     totalDebit,
     totalCredit,
     transactions: passbookEntries,

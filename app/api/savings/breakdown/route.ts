@@ -9,6 +9,8 @@ export async function GET() {
     return NextResponse.json({
       total: summary.totalSavings,
       breakdown: summary.breakdown,
+      openingBalances: summary.openingBalances,
+      totalOpeningBalance: summary.totalOpeningBalance,
     })
   } catch (error) {
     console.error('Error fetching savings breakdown:', error)

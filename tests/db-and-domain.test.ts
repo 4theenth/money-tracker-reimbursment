@@ -276,4 +276,55 @@ describe('database migrations and core domain logic', () => {
     expect(buf.subarray(0, 16).toString('ascii')).toBe('SQLite format 3\0')
     expect(buf.length).toBeGreaterThan(4096)
   })
+
+  it('applies opening balances across accounts, passbook, and running balances without polluting cash flow or budget', async () => {
+    const { calculateAccountBalances, getMonthlyCashFlow } = await import('@/lib/accounts')
+    const { getPassbookData } = await import('@/lib/passbook')
+    const { getBudgetPlanningData } = await import('@/lib/budget')
+    const { saveOpeningBalances } = await import('@/lib/opening-balances')
+    const { recalculateBalances } = await import('@/lib/reimbursements')
+
+    const beforeAccounts = await calculateAccountBalances()
+    const beforeCashFlow = await getMonthlyCashFlow(6)
+    const now = new Date()
+    const beforeBudget = await getBudgetPlanningData(now.getMonth() + 1, now.getFullYear())
+
+    await saveOpeningBalances({
+      effectiveDate: '2027-01-01',
+      balances: {
+        'Tunai / Dompet': 500000,
+        'Bank BCA': 2000000,
+      },
+    })
+    await recalculateBalances()
+
+    const afterAccounts = await calculateAccountBalances()
+    expect(afterAccounts.cashOnHand).toBe(beforeAccounts.cashOnHand + 500000)
+    expect(afterAccounts.totalSavings).toBe(beforeAccounts.totalSavings + 2000000)
+    expect(afterAccounts.totalWealth).toBe(beforeAccounts.totalWealth + 2500000)
+    expect(afterAccounts.totalOpeningBalance).toBe(2500000)
+    expect(afterAccounts.openingBalances.effectiveDate).toBe('2027-01-01')
+
+    const passbookBca = await getPassbookData(now.getMonth() + 1, now.getFullYear(), 'Bank BCA')
+    expect(passbookBca.openingBalance).toBe(2000000)
+    expect(passbookBca.openingBalanceDate).toBe('2027-01-01')
+    expect(passbookBca.endBalance).toBe(afterAccounts.locationBalances['Bank BCA'].balance)
+
+    // Cash flow and monthly budget income must remain unaffected by opening balances
+    const afterCashFlow = await getMonthlyCashFlow(6)
+    expect(afterCashFlow).toEqual(beforeCashFlow)
+
+    const afterBudget = await getBudgetPlanningData(now.getMonth() + 1, now.getFullYear())
+    expect(afterBudget.actualIncome).toBe(beforeBudget.actualIncome)
+
+    // Running transaction balances must include opening balance total
+    const allTx = await prisma.transaction.findMany({
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
+    })
+    let expected = 2500000
+    for (const t of allTx) {
+      expected += t.income - t.expense
+      expect(t.balance).toBe(expected)
+    }
+  })
 })

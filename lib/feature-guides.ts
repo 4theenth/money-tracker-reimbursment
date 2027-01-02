@@ -7,6 +7,7 @@ export type FeatureGuideId =
   | 'budget'
   | 'reimbursement'
   | 'pengaturan'
+  | 'pengaturan-saldo-awal'
   | 'pengaturan-data'
   | 'pengaturan-tampilan'
   | 'pengaturan-bantuan'
@@ -27,6 +28,13 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideStep[]> = {
       title: 'Ringkasan Kekayaan',
       description:
         'Kartu ini menggabungkan saldo tunai di dompet dengan seluruh rekening tabungan Anda secara otomatis.',
+      placement: 'bottom',
+    },
+    {
+      target: 'dashboard-opening-btn',
+      title: 'Atur Saldo Awal Rekening',
+      description:
+        'Baru mulai mencatat? Masukkan saldo awal dompet dan rekening bank Anda di sini agar total kekayaan langsung akurat tanpa mengubah grafik arus kas.',
       placement: 'bottom',
     },
     {
@@ -70,6 +78,13 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideStep[]> = {
     },
   ],
   tabungan: [
+    {
+      target: 'tabungan-opening-btn',
+      title: 'Atur Saldo Awal',
+      description:
+        'Tetapkan saldo awal dompet dan tiap rekening bank beserta tanggal mulainya. Saldo awal tidak memengaruhi grafik arus kas maupun anggaran bulanan.',
+      placement: 'bottom',
+    },
     {
       target: 'tabungan-add-btn',
       title: 'Setor & Tarik Tabungan',
@@ -160,6 +175,15 @@ export const FEATURE_GUIDES: Record<FeatureGuideId, FeatureGuideStep[]> = {
       title: 'Cek Pembaruan Aplikasi',
       description:
         'Periksa versi terbaru Money Tracker dari GitHub Releases. Data keuangan Anda tetap aman saat memperbarui aplikasi.',
+      placement: 'top',
+    },
+  ],
+  'pengaturan-saldo-awal': [
+    {
+      target: 'opening-balance-save-btn',
+      title: 'Saldo Awal per Rekening',
+      description:
+        'Masukkan nominal saldo awal untuk Tunai / Dompet dan tiap rekening bank (plus tanggal mulai opsional). Saldo ini otomatis menjadi titik awal di Dashboard, Tabungan, dan Buku Tabungan tanpa mencemari grafik Arus Kas atau Anggaran.',
       placement: 'top',
     },
   ],

@@ -1,8 +1,15 @@
 import { prisma } from '@/lib/prisma'
+import {
+  CASH_LOCATION,
+  getOpeningBalances,
+  getTotalOpeningBalance,
+  type OpeningBalancesConfig,
+} from '@/lib/opening-balances'
 
 export interface AccountBalance {
   location: string
   balance: number
+  openingBalance: number
   transactions: number
   lastTransaction: Date | null
 }
@@ -11,6 +18,8 @@ export interface BalancesSummary {
   cashOnHand: number
   totalSavings: number
   totalWealth: number
+  totalOpeningBalance: number
+  openingBalances: OpeningBalancesConfig
   locationBalances: Record<string, AccountBalance>
   breakdown: AccountBalance[]
 }
@@ -79,46 +88,47 @@ export async function calculateAccountBalances(): Promise<BalancesSummary> {
     console.error('Error loading savings_locations setting:', error)
   }
 
-  // 2. Fetch all transactions with categories
-  const transactions = await prisma.transaction.findMany({
-    include: { category: true },
-    orderBy: { date: 'asc' },
-  })
+  // 2. Fetch opening balances and all transactions with categories
+  const [openingBalances, transactions] = await Promise.all([
+    getOpeningBalances(),
+    prisma.transaction.findMany({
+      include: { category: true },
+      orderBy: { date: 'asc' },
+    }),
+  ])
 
-  // 3. Initialize balances for all configured locations
+  // 3. Initialize balances for all configured locations and any accounts with opening balances
   const locationBalances: Record<string, AccountBalance> = {}
 
-  for (const loc of configuredLocations) {
-    locationBalances[loc] = {
-      location: loc,
-      balance: 0,
-      transactions: 0,
-      lastTransaction: null,
-    }
-  }
-
-  // Ensure 'Tunai / Dompet' is always present
-  if (!locationBalances['Tunai / Dompet']) {
-    locationBalances['Tunai / Dompet'] = {
-      location: 'Tunai / Dompet',
-      balance: 0,
-      transactions: 0,
-      lastTransaction: null,
-    }
-  }
-
-  // Helper to ensure an ad-hoc location exists
-  const ensureLocation = (loc: string) => {
+  const initLocation = (loc: string) => {
     if (!locationBalances[loc]) {
+      const openingBalance = openingBalances.balances[loc] ?? 0
       locationBalances[loc] = {
         location: loc,
-        balance: 0,
+        balance: openingBalance,
+        openingBalance,
         transactions: 0,
         lastTransaction: null,
       }
     }
     return locationBalances[loc]
   }
+
+  for (const loc of configuredLocations) {
+    initLocation(loc)
+  }
+
+  for (const [loc, amount] of Object.entries(openingBalances.balances)) {
+    if (amount > 0) {
+      initLocation(loc)
+    }
+  }
+
+  // Ensure 'Tunai / Dompet' is always present
+  initLocation(CASH_LOCATION)
+
+  // Helper to ensure an ad-hoc location exists
+  const ensureLocation = (loc: string) => initLocation(loc)
 
   // 4. Process each transaction
   for (const t of transactions) {
@@ -181,6 +191,8 @@ export async function calculateAccountBalances(): Promise<BalancesSummary> {
     cashOnHand,
     totalSavings,
     totalWealth,
+    totalOpeningBalance: getTotalOpeningBalance(openingBalances),
+    openingBalances,
     locationBalances,
     breakdown,
   }

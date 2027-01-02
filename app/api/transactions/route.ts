@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { recalculateBalances } from '@/lib/reimbursements'
+import { getOpeningBalances, getTotalOpeningBalance } from '@/lib/opening-balances'
 import { parseLocalDateBoundary, parsePositiveIntId } from '@/lib/utils'
 
 // GET /api/transactions - List all transactions with filters
@@ -55,23 +56,27 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const transactions = await prisma.transaction.findMany({
-      where,
-      include: {
-        category: true,
-      },
-      orderBy: [{ date: 'desc' }, { id: 'desc' }],
-    })
+    const [openingBalances, transactions] = await Promise.all([
+      getOpeningBalances(),
+      prisma.transaction.findMany({
+        where,
+        include: {
+          category: true,
+        },
+        orderBy: [{ date: 'desc' }, { id: 'desc' }],
+      }),
+    ])
 
-    // Calculate balance for each transaction
-    let runningBalance = 0
+    // Calculate running balance starting from total opening balance when unfiltered
+    const isUnfiltered = !categoryId && !type && !startDate && !endDate && !search
+    let runningBalance = isUnfiltered ? getTotalOpeningBalance(openingBalances) : 0
     const transactionsWithBalance = [...transactions]
       .reverse()
       .map((t) => {
         runningBalance += t.income - t.expense
         return {
           ...t,
-          calculatedBalance: runningBalance,
+          calculatedBalance: isUnfiltered ? runningBalance : (t.balance ?? runningBalance),
         }
       })
       .reverse()

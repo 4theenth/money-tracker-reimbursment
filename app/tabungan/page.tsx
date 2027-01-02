@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from 'react'
 import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatOpeningDateLabel } from '@/lib/opening-balances-utils'
 import Link from 'next/link'
+import { SlidersHorizontal } from 'lucide-react'
 import FeatureGuideButton from '@/components/FeatureGuide'
+import OpeningBalanceModal from '@/components/OpeningBalanceModal'
 
 interface Category {
   id: number
@@ -36,6 +39,7 @@ interface MonthlyData {
 interface LocationBreakdown {
   location: string
   balance: number
+  openingBalance?: number
   transactions: number
   lastTransaction: string | null
 }
@@ -49,6 +53,8 @@ interface SavingsData {
 export default function TabunganPage() {
   const [data, setData] = useState<SavingsData | null>(null)
   const [breakdown, setBreakdown] = useState<LocationBreakdown[]>([])
+  const [openingBalanceDate, setOpeningBalanceDate] = useState<string | null>(null)
+  const [isOpeningModalOpen, setIsOpeningModalOpen] = useState(false)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -72,6 +78,7 @@ export default function TabunganPage() {
       const res = await fetch('/api/savings/breakdown')
       const breakdownData = await res.json()
       setBreakdown(breakdownData.breakdown || [])
+      setOpeningBalanceDate(breakdownData.openingBalances?.effectiveDate ?? null)
     } catch (error) {
       console.error('Error fetching breakdown:', error)
     } finally {
@@ -80,6 +87,8 @@ export default function TabunganPage() {
   }
 
   const totalBalance = breakdown.reduce((sum, item) => sum + item.balance, 0)
+  const totalSavingsOpening = breakdown.reduce((sum, item) => sum + (item.openingBalance || 0), 0)
+  const openingDateLabel = formatOpeningDateLabel(openingBalanceDate)
 
   if (loading) {
     return (
@@ -97,7 +106,7 @@ export default function TabunganPage() {
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-3xl font-bold text-gray-800 dark:text-white">
@@ -109,13 +118,24 @@ export default function TabunganPage() {
                 Monitor perkembangan tabungan per lokasi
               </p>
             </div>
-            <Link
-              href="/transaksi"
-              data-guide="tabungan-add-btn"
-              className="bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
-            >
-              + Tambah Tabungan
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                data-guide="tabungan-opening-btn"
+                onClick={() => setIsOpeningModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-surface hover:bg-paper text-ink px-4 py-3 font-semibold shadow-sm transition-colors cursor-pointer"
+              >
+                <SlidersHorizontal aria-hidden="true" className="size-4 text-accent" />
+                Atur Saldo Awal
+              </button>
+              <Link
+                href="/transaksi"
+                data-guide="tabungan-add-btn"
+                className="bg-brand-primary hover:bg-brand-primary-hover text-white px-6 py-3 rounded-lg font-semibold shadow-sm transition-colors"
+              >
+                + Tambah Tabungan
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -129,6 +149,12 @@ export default function TabunganPage() {
               </p>
               <p className="text-ink-muted text-sm">
                 Tersebar di {breakdown.length} lokasi
+                {totalSavingsOpening > 0 && (
+                  <>
+                    {' '}• Termasuk saldo awal {formatCurrency(totalSavingsOpening)}
+                    {openingDateLabel ? ` (per ${openingDateLabel})` : ''}
+                  </>
+                )}
               </p>
             </div>
             <div className="text-7xl opacity-80">🏦</div>
@@ -201,6 +227,13 @@ export default function TabunganPage() {
                         {formatCurrency(item.balance)}
                       </p>
                     </div>
+
+                    {item.openingBalance !== undefined && item.openingBalance > 0 && (
+                      <p className="text-xs text-ink-muted mb-1">
+                        Saldo awal: {formatCurrency(item.openingBalance)}
+                        {openingDateLabel ? ` (per ${openingDateLabel})` : ''}
+                      </p>
+                    )}
 
                     {item.lastTransaction && (
                       <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -390,15 +423,24 @@ export default function TabunganPage() {
             <div>
               <h3 className="text-xl font-bold mb-2">Tips Tracking Tabungan</h3>
               <ul className="space-y-2 text-sm">
+                <li>• Gunakan tombol &quot;Atur Saldo Awal&quot; jika Anda sudah memiliki saldo di dompet/bank sebelum mulai mencatat</li>
                 <li>• Pilih lokasi tabungan untuk tracking otomatis per bank/dompet</li>
-                <li>• Gunakan "Penarikan Tabungan" saat ambil uang dari tabungan</li>
-                <li>• Gunakan "Bunga Tabungan" saat dapat interest dari bank</li>
-                <li>• Saldo per lokasi dihitung otomatis dari semua transaksi</li>
+                <li>• Gunakan &quot;Penarikan Tabungan&quot; saat ambil uang dari tabungan</li>
+                <li>• Saldo per lokasi dihitung otomatis dari saldo awal ditambah seluruh mutasi transaksi</li>
               </ul>
             </div>
           </div>
         </div>
       </div>
+
+      <OpeningBalanceModal
+        isOpen={isOpeningModalOpen}
+        onClose={() => setIsOpeningModalOpen(false)}
+        onSaved={() => {
+          void fetchSavings()
+          void fetchBreakdown()
+        }}
+      />
     </div>
   )
 }
