@@ -335,7 +335,7 @@ export default function DatePickerInput({
               left: position.left,
               width: 296,
             }}
-            className="z-[100] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl shadow-2xl overflow-hidden animate-fadeIn select-none"
+            className="z-[9995] bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl shadow-2xl overflow-hidden animate-fadeIn select-none"
           >
             {/* Calendar Header */}
             <div className="flex items-center justify-between px-3 py-2.5 bg-gray-50 dark:bg-gray-800/90 border-b border-gray-200 dark:border-gray-700">

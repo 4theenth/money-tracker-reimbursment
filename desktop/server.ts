@@ -19,27 +19,40 @@ export interface RunningStandaloneServer {
   stop: () => Promise<void>
 }
 
-/**
- * Finds an ephemeral free TCP port bound exclusively to 127.0.0.1.
- */
-export function findFreePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
+export const PREFERRED_DESKTOP_PORT = 37421
+
+function tryBindPort(port: number): Promise<number | null> {
+  return new Promise((resolve) => {
     const server = net.createServer()
     server.unref()
-    server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
+    server.once('error', () => {
+      resolve(null)
+    })
+    server.listen(port, '127.0.0.1', () => {
       const address = server.address()
-      if (!address || typeof address === 'string') {
-        server.close(() => reject(new Error('Gagal menentukan port lokal kosong')))
-        return
-      }
-      const { port } = address
-      server.close((err) => {
-        if (err) reject(err)
-        else resolve(port)
-      })
+      const boundPort = address && typeof address !== 'string' ? address.port : null
+      server.close(() => resolve(boundPort))
     })
   })
+}
+
+/**
+ * Prefers a stable localhost port so browser storage (e.g. theme preference) persists
+ * across desktop restarts, falling back to an ephemeral free port if occupied.
+ */
+export async function findFreePort(preferredPort = PREFERRED_DESKTOP_PORT): Promise<number> {
+  if (preferredPort > 0) {
+    const preferred = await tryBindPort(preferredPort)
+    if (preferred !== null) {
+      return preferred
+    }
+  }
+
+  const ephemeral = await tryBindPort(0)
+  if (ephemeral === null) {
+    throw new Error('Gagal menentukan port lokal kosong')
+  }
+  return ephemeral
 }
 
 export function resolveStandaloneDir(
