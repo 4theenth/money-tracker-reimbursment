@@ -11,6 +11,7 @@ import DateRangePicker from '@/components/DateRangePicker'
 import SavingsLocationField from '@/components/SavingsLocationField'
 import Select from '@/components/ui/Select'
 import DatePickerInput from '@/components/ui/DatePickerInput'
+import CurrencyInput from '@/components/ui/CurrencyInput'
 import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface ReimbursementCategory {
@@ -656,13 +657,10 @@ export default function ReimbursementPage() {
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     Jumlah (Rp) <span className="text-status-danger font-bold">*</span>
                   </label>
-                  <input
-                    type="number"
+                  <CurrencyInput
                     value={formData.amount}
-                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                    onValueChange={(val) => setFormData({ ...formData, amount: val })}
                     placeholder="0"
-                    min="0"
-                    step="1000"
                     className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-accent dark:bg-gray-700 dark:text-white"
                     required
                   />
