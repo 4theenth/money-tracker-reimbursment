@@ -7,6 +7,7 @@ import { useNotification } from '@/contexts/NotificationContext'
 import { emojiOptions } from '@/lib/config/emojis'
 import Modal from '@/components/Modal'
 import Select from '@/components/ui/Select'
+import CurrencyInput from '@/components/ui/CurrencyInput'
 import FeatureGuideButton from '@/components/FeatureGuide'
 
 interface BudgetItemDetail {
@@ -988,13 +989,10 @@ export default function BudgetPlanningPage() {
             <label className="block text-sm font-bold text-income mb-1">
               Target Pendapatan Bulanan (Rp) <span className="text-status-danger font-bold">*</span>
             </label>
-            <input
-              type="number"
+            <CurrencyInput
               value={modalTargetIncome}
-              onChange={(e) => setModalTargetIncome(e.target.value)}
-              placeholder="Contoh: 5000000"
-              min="0"
-              step="1000"
+              onValueChange={setModalTargetIncome}
+              placeholder="Contoh: 5.000.000"
               required
               className="w-full px-3 py-2 text-base font-semibold border border-income/30 rounded-lg dark:bg-gray-800 dark:text-white focus:ring-2 focus:ring-income"
             />
@@ -1143,15 +1141,12 @@ export default function BudgetPlanningPage() {
                       <span className="absolute left-3 top-2 text-xs text-gray-500 dark:text-gray-400 font-semibold">
                         Rp
                       </span>
-                      <input
-                        type="number"
+                      <CurrencyInput
                         value={item.targetAmount}
-                        onChange={(e) =>
-                          handleItemTargetChange(item.categoryId, e.target.value)
+                        onValueChange={(val) =>
+                          handleItemTargetChange(item.categoryId, val)
                         }
                         placeholder="0"
-                        min="0"
-                        step="1000"
                         className="w-full pl-9 pr-3 py-1.5 text-sm font-medium border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent text-right"
                       />
                     </div>
@@ -1334,13 +1329,10 @@ export default function BudgetPlanningPage() {
                 <span className="absolute left-3 top-2.5 text-sm text-gray-500 dark:text-gray-400 font-semibold">
                   Rp
                 </span>
-                <input
-                  type="number"
+                <CurrencyInput
                   value={quickEditTargetAmount}
-                  onChange={(e) => setQuickEditTargetAmount(e.target.value)}
+                  onValueChange={setQuickEditTargetAmount}
                   placeholder="0"
-                  min="0"
-                  step="1000"
                   autoFocus
                   required
                   className="w-full pl-10 pr-3 py-2 text-base font-semibold border border-gray-300 dark:border-gray-500 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-accent"

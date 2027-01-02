@@ -5,6 +5,7 @@ import { Calendar, Landmark, Plus, Save, Wallet, X } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import { useNotification } from '@/contexts/NotificationContext'
 import DatePickerInput from '@/components/ui/DatePickerInput'
+import CurrencyInput from '@/components/ui/CurrencyInput'
 
 const CASH_LOCATION = 'Tunai / Dompet'
 
@@ -265,16 +266,12 @@ export default function OpeningBalanceEditor({ compact = false, onSaved, onCance
 
                 <div className="flex items-center gap-1.5 sm:w-52 shrink-0">
                   <span className="text-xs font-medium text-ink-muted">Rp</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    inputMode="decimal"
+                  <CurrencyInput
                     value={values[loc] ?? ''}
-                    onChange={(e) =>
+                    onValueChange={(val) =>
                       setValues((prev) => ({
                         ...prev,
-                        [loc]: e.target.value,
+                        [loc]: val,
                       }))
                     }
                     placeholder="0"
